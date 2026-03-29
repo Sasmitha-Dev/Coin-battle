@@ -1,0 +1,105 @@
+:root {
+    --bg-dark: #0a0a0c;
+    --accent-purple: #8a2be2;
+    --text-gray: #b3b3b3;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-dark);
+    color: white;
+    font-family: 'Inter', sans-serif;
+}
+
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center; /* This centers everything vertically */
+    height: 70px; /* Fixed height keeps it consistent */
+    padding: 15px 40px;
+    background-color: #0d0d0f;
+}
+
+.nav-left, .nav-right {
+    display: flex;
+    align-items: center; 
+    gap: 30px; /* Space between items */
+}
+
+.nav-links {
+    display: flex;
+    /* align-items: center; */
+    gap: 20px;
+    list-style: none;
+}
+
+.nav-links a {
+    text-decoration: none;
+    color: #b3b3b3;
+    font-size: 14px;
+}
+
+
+/* test */
+/* Vertical alignment for the text next to the avatar */
+.user-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-left: 10px;
+}
+
+.nav-links li a {
+    text-decoration: none;
+    color: var(--text-gray);
+    font-size: 14px;
+    transition: 0.3s;
+}
+
+/* The Purple Highlight for "Home" */
+.nav-links li.active a {
+    color: white;
+    background: rgba(138, 43, 226, 0.2);
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--accent-purple);
+}
+
+.currency-pill {
+    background: #1a1a1d;
+    padding: 6px 15px;
+    border-radius: 20px;
+    border: 1px solid #333;
+    color: #ffcc00; /* Gold color for coins */
+}
+
+/* Universal Image Reset */
+img {
+    max-width: 100%;
+    display: block;
+}
+
+/* Specific size for your Logo and Icons */
+.logo img {
+    width: 32px; /* Adjust based on your Figma design */
+    height: auto;
+}
+
+.currency-pill img, .nav-links img {
+    width: 20px; 
+    height: 20px;
+    object-fit: contain; /* Keeps the icon from stretching */
+}
+
+/* User Avatar (Circle) */
+.user-profile img {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%; /* Makes it a circle like your UI */
+    object-fit: cover;
+}
