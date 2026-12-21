@@ -1,0 +1,313 @@
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import { X, Coins, MessageSquare, Send, Flame, ShieldCheck, Users } from 'lucide-react';
+import { SUPPORTED_GAMES } from '../data/seedData';
+import { useEconomy } from '../context/useEconomy';
+
+const BetSlipModal = ({ bet, onClose }) => {
+  const { coinBalance, placeBet, addBetComment, bets } = useEconomy();
+  // Always read latest version of this bet from context so comments & pools update live
+  const liveBet = bets.find((b) => b.id === bet.id) || bet;
+
+  const [selectedOptionId, setSelectedOptionId] = useState(liveBet.options[0]?.id || 'opt-a');
+  const [stake, setStake] = useState(Math.min(Math.max(liveBet.minBet, 100), liveBet.maxBet));
+  const [commentText, setCommentText] = useState('');
+
+  const gameMeta = SUPPORTED_GAMES.find((g) => g.id === liveBet.game) || SUPPORTED_GAMES[0];
+  const totalPool = liveBet.options.reduce((sum, o) => sum + o.pool, 0);
+  const optA = liveBet.options[0];
+  const optB = liveBet.options[1];
+  const pctA = totalPool > 0 ? Math.round((optA.pool / totalPool) * 100) : 50;
+  const pctB = 100 - pctA;
+
+  const selectedOpt = liveBet.options.find((o) => o.id === selectedOptionId) || optA;
+  const numericStake = Math.max(0, Number(stake) || 0);
+  const poolAfter = totalPool + numericStake;
+  const optAfter = selectedOpt.pool + numericStake;
+  const multiplier = optAfter > 0 ? Math.max(1.15, Number(((poolAfter * 0.95) / optAfter).toFixed(2))) : 1.9;
+  const estimatedPayout = Math.round(numericStake * multiplier);
+
+  const handleConfirmBet = () => {
+    const ok = placeBet({
+      betId: liveBet.id,
+      optionId: selectedOptionId,
+      stake: numericStake,
+    });
+    if (ok) {
+      onClose();
+    }
+  };
+
+  const handleComment = (e) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+    addBetComment(liveBet.id, commentText);
+    setCommentText('');
+  };
+
+  const quickAmounts = [50, 100, 250, 500];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(4, 6, 12, 0.84)',
+        backdropFilter: 'blur(8px)',
+        zIndex: 1100,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+      }}
+    >
+      <motion.div
+        initial={{ scale: 0.92, y: 26, opacity: 0 }}
+        animate={{ scale: 1, y: 0, opacity: 1 }}
+        exit={{ scale: 0.92, y: 26, opacity: 0 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+        onClick={(e) => e.stopPropagation()}
+        className="glass-panel"
+        style={{
+          width: '100%',
+          maxWidth: '620px',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+          padding: '2rem',
+          position: 'relative',
+          border: '1px solid rgba(0, 240, 255, 0.35)',
+        }}
+      >
+        <button
+          onClick={onClose}
+          aria-label="Close bet slip"
+          style={{
+            position: 'absolute',
+            top: '1.2rem',
+            right: '1.2rem',
+            background: 'rgba(255,255,255,0.06)',
+            border: '1px solid var(--color-border)',
+            borderRadius: '8px',
+            color: 'var(--color-text-muted)',
+            cursor: 'pointer',
+            padding: '0.35rem',
+          }}
+        >
+          <X size={18} />
+        </button>
+
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              padding: '0.22rem 0.65rem',
+              borderRadius: '999px',
+              background: `${gameMeta.color}22`,
+              color: gameMeta.color,
+              border: `1px solid ${gameMeta.color}55`,
+            }}
+          >
+            {gameMeta.name}
+          </span>
+          <span className="text-text-muted" style={{ fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <Users size={14} /> {liveBet.participants} Bettors • Hosted by <strong style={{ color: '#fff' }}>{liveBet.creator}</strong>
+          </span>
+        </div>
+
+        <h3 style={{ fontSize: '1.45rem', marginBottom: '0.4rem', paddingRight: '2rem' }}>{liveBet.title}</h3>
+        <p className="text-text-muted" style={{ fontSize: '0.88rem', marginBottom: '1.25rem' }}>
+          {liveBet.description}
+        </p>
+
+        {/* Pool Split Progress Bar */}
+        <div style={{ marginBottom: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '0.4rem' }}>
+            <span className="text-cyan font-mono">{optA.label} ({pctA}%)</span>
+            <span className="text-text-muted font-mono">Total Pool: {totalPool.toLocaleString()} Coins</span>
+            <span className="text-purple font-mono">{optB.label} ({pctB}%)</span>
+          </div>
+          <div style={{ height: '8px', borderRadius: '999px', background: 'rgba(168, 85, 247, 0.35)', overflow: 'hidden', display: 'flex' }}>
+            <motion.div
+              initial={{ width: '50%' }}
+              animate={{ width: `${pctA}%` }}
+              transition={{ duration: 0.5, ease: 'easeOut' }}
+              style={{ height: '100%', background: 'linear-gradient(90deg, #00f0ff, #38bdf8)' }}
+            />
+          </div>
+        </div>
+
+        {/* Pick Side */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem', marginBottom: '1.25rem' }}>
+          {liveBet.options.map((opt, idx) => {
+            const isSelected = selectedOptionId === opt.id;
+            const accent = idx === 0 ? 'var(--color-cyan)' : 'var(--color-purple-bright)';
+            const optMult = opt.pool > 0 && totalPool > 0 ? Math.max(1.15, ((totalPool * 0.95) / opt.pool)).toFixed(2) : '1.90';
+            return (
+              <motion.button
+                key={opt.id}
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setSelectedOptionId(opt.id)}
+                style={{
+                  padding: '1rem',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  background: isSelected ? 'rgba(0, 240, 255, 0.1)' : 'rgba(255, 255, 255, 0.03)',
+                  border: `2px solid ${isSelected ? accent : 'var(--color-border)'}`,
+                  boxShadow: isSelected ? `0 0 20px ${idx === 0 ? 'rgba(0,240,255,0.2)' : 'rgba(168,85,247,0.22)'}` : 'none',
+                  color: '#fff',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                  <span style={{ fontWeight: 700, fontSize: '1.02rem' }}>{opt.label}</span>
+                  <span className="font-mono" style={{ fontSize: '0.85rem', color: accent, fontWeight: 700 }}>
+                    {optMult}x
+                  </span>
+                </div>
+                <div className="text-text-muted font-mono" style={{ fontSize: '0.78rem' }}>
+                  {opt.pool.toLocaleString()} Coins • {opt.backers} backers
+                </div>
+              </motion.button>
+            );
+          })}
+        </div>
+
+        {/* Stake Controls */}
+        <div
+          style={{
+            background: 'rgba(9, 11, 18, 0.7)',
+            border: '1px solid var(--color-border)',
+            borderRadius: '12px',
+            padding: '1rem',
+            marginBottom: '1.25rem',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
+              Wager Amount (Min {liveBet.minBet} • Max {liveBet.maxBet})
+            </span>
+            <span className="font-mono text-gold" style={{ fontSize: '0.85rem' }}>
+              Wallet: {coinBalance.toLocaleString()}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+            <input
+              type="number"
+              min={liveBet.minBet}
+              max={Math.min(liveBet.maxBet, coinBalance)}
+              value={stake}
+              onChange={(e) => setStake(e.target.value)}
+              className="cb-input font-mono"
+              style={{ flex: '1 1 130px', fontSize: '1.1rem', fontWeight: 700 }}
+            />
+            {quickAmounts.map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                className="btn btn-ghost font-mono"
+                style={{ padding: '0.55rem 0.75rem', fontSize: '0.82rem' }}
+                onClick={() => setStake(amt)}
+              >
+                +{amt}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="btn btn-outline font-mono"
+              style={{ padding: '0.55rem 0.75rem', fontSize: '0.82rem' }}
+              onClick={() => setStake(Math.min(liveBet.maxBet, coinBalance))}
+            >
+              MAX
+            </button>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              paddingTop: '0.75rem',
+              borderTop: '1px solid var(--color-border)',
+            }}
+          >
+            <div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>Estimated Payout ({multiplier}x)</div>
+              <div className="font-mono text-emerald" style={{ fontSize: '1.25rem', fontWeight: 700 }}>
+                +{estimatedPayout.toLocaleString()} Coins
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleConfirmBet}
+              disabled={numericStake < liveBet.minBet || numericStake > liveBet.maxBet || numericStake > coinBalance}
+            >
+              <Coins size={17} /> Place Bet
+            </button>
+          </div>
+        </div>
+
+        {/* Community Discussion on this Bet */}
+        <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', fontSize: '0.9rem', fontWeight: 600 }}>
+            <MessageSquare size={16} className="text-cyan" />
+            Community Hype & Picks ({liveBet.comments.length})
+          </div>
+
+          <form onSubmit={handleComment} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.85rem' }}>
+            <input
+              className="cb-input"
+              placeholder="Drop your prediction or trash talk..."
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+            />
+            <button type="submit" className="btn btn-outline" style={{ padding: '0 1rem' }} disabled={!commentText.trim()}>
+              <Send size={16} />
+            </button>
+          </form>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '150px', overflowY: 'auto' }}>
+            {liveBet.comments.length === 0 ? (
+              <div className="text-text-muted" style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <Flame size={14} className="text-purple" /> Be the first to comment on this match!
+              </div>
+            ) : (
+              liveBet.comments.map((c) => (
+                <div
+                  key={c.id}
+                  style={{
+                    padding: '0.6rem 0.85rem',
+                    borderRadius: '8px',
+                    background: 'rgba(255,255,255,0.03)',
+                    border: '1px solid var(--color-border)',
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
+                    <strong className="text-cyan">{c.author}</strong>
+                    <span className="text-text-muted" style={{ fontSize: '0.75rem' }}>{c.time}</span>
+                  </div>
+                  <div style={{ color: '#e2e8f0' }}>{c.text}</div>
+                </div>
+              ))
+            )}
+          </div>
+          <div className="text-text-muted" style={{ fontSize: '0.74rem', marginTop: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+            <ShieldCheck size={13} className="text-emerald" /> Escrow protected • Local demo mode (Supabase-ready)
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+};
+
+export default BetSlipModal;

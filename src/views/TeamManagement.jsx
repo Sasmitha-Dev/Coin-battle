@@ -1,102 +1,305 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Plus, Star, X, CheckCircle, Shield } from 'lucide-react';
+import { Users, Plus, Star, X, Shield, Edit3, Check, Swords } from 'lucide-react';
+import { useEconomy } from '../context/useEconomy';
 
 const TeamManagement = () => {
-    const [teamName, setTeamName] = useState('Gravity Strikers');
-    const [members, setMembers] = useState([
-        { id: 1, name: 'Player_One', role: 'Captain', rank: 'Pro Tier' },
-        { id: 2, name: 'NeonSamurai', role: 'Member', rank: 'Elite Tier' },
-        { id: 3, name: 'CypherPulse', role: 'Member', rank: 'Pro Tier' },
+  const { profile, pushToast } = useEconomy();
+  const [teamName, setTeamName] = useState('Gravity Strikers');
+  const [editingName, setEditingName] = useState(false);
+  const [draftTeamName, setDraftTeamName] = useState(teamName);
+  const [members, setMembers] = useState([
+    { id: 1, name: profile.name, role: 'Captain', rank: profile.tier },
+    { id: 2, name: 'NeonSamurai', role: 'Member', rank: 'Elite Tier' },
+    { id: 3, name: 'CypherPulse', role: 'Member', rank: 'Pro Tier' },
+  ]);
+  const [isInviting, setIsInviting] = useState(false);
+  const [inviteName, setInviteName] = useState('');
+
+  const handleInvite = (e) => {
+    e.preventDefault();
+    if (!inviteName.trim()) return;
+    setMembers((prev) => [
+      ...prev,
+      { id: Date.now(), name: inviteName.trim(), role: 'Member', rank: 'Contender' },
     ]);
-    const [isInviting, setIsInviting] = useState(false);
-    const [inviteName, setInviteName] = useState('');
-    const [showSuccess, setShowSuccess] = useState(false);
+    pushToast({
+      type: 'success',
+      title: 'Squad Invite Sent',
+      message: `${inviteName.trim()} joined ${teamName}.`,
+    });
+    setInviteName('');
+    setIsInviting(false);
+  };
 
-    const handleInvite = (e) => {
-        e.preventDefault();
-        if (inviteName.trim()) {
-            setMembers([...members, { id: Date.now(), name: inviteName, role: 'Member', rank: 'Unranked' }]);
-            setInviteName('');
-            setIsInviting(false);
-            setShowSuccess(true);
-            setTimeout(() => setShowSuccess(false), 3000);
-        }
-    };
+  const removeMember = (id, name) => {
+    setMembers((prev) => prev.filter((m) => m.id !== id));
+    pushToast({
+      type: 'info',
+      title: 'Member Removed',
+      message: `${name} was removed from the roster.`,
+    });
+  };
 
-    const removeMember = (id) => {
-        setMembers(members.filter(m => m.id !== id));
-    };
+  const saveTeamName = (e) => {
+    e.preventDefault();
+    if (!draftTeamName.trim()) return;
+    setTeamName(draftTeamName.trim());
+    setEditingName(false);
+    pushToast({
+      type: 'success',
+      title: 'Squad Renamed',
+      message: `Squad is now "${draftTeamName.trim()}".`,
+    });
+  };
 
-    return (
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} style={{ padding: '1rem 0' }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2rem', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                    <div style={{ padding: '1.5rem', background: 'linear-gradient(135deg, rgba(138,43,226,0.2), rgba(0,240,255,0.2))', borderRadius: 'var(--radius-lg)', border: '2px solid var(--color-purple)', boxShadow: '0 0 20px var(--color-purple-glow)' }}>
-                        <Shield size={48} className="text-cyan" />
-                    </div>
-                    <div>
-                        <h2 className="text-gradient" style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>{teamName}</h2>
-                        <p className="text-text-muted" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Users size={18} /> {members.length} Active Members</p>
-                    </div>
-                </div>
-                <div style={{ textAlign: 'right', background: 'var(--color-surface-hover)', padding: '1.5rem 2.5rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--color-purple)' }}>
-                    <span className="text-text-muted" style={{ fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '1px' }}>Team Earnings</span>
-                    <h3 className="text-purple" style={{ fontSize: '1.8rem', marginTop: '0.5rem' }}>12,450 Coins</h3>
-                </div>
-            </div>
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      style={{ paddingTop: '1rem' }}
+    >
+      {/* Squad Banner */}
+      <div
+        className="glass-panel"
+        style={{
+          padding: '2rem',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '1.5rem',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '2rem',
+          border: '1px solid rgba(168, 85, 247, 0.3)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+          <div
+            style={{
+              padding: '1.15rem',
+              background: 'linear-gradient(135deg, rgba(138,43,226,0.22), rgba(0,240,255,0.18))',
+              borderRadius: '18px',
+              border: '2px solid var(--color-purple-bright)',
+              boxShadow: '0 0 24px rgba(138, 43, 226, 0.3)',
+            }}
+          >
+            <Shield size={40} className="text-cyan" />
+          </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                <h3>Roster</h3>
-                <button className="btn btn-outline" onClick={() => setIsInviting(true)}><Plus size={18} /> Invite Player</button>
-            </div>
-
-            <div className="glass-panel" style={{ overflow: 'hidden' }}>
-                {members.map((member) => (
-                    <div key={member.id} style={{ padding: '1.5rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--color-border)', borderLeft: member.role === 'Captain' ? '3px solid var(--color-cyan)' : '3px solid transparent' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-                            <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'var(--color-surface-hover)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--color-cyan)' }}>
-                                {member.role === 'Captain' ? <Star size={24} className="text-cyan" /> : <Users size={24} className="text-text-muted" />}
-                            </div>
-                            <div>
-                                <div style={{ fontWeight: 'bold', fontSize: '1.2rem', color: '#fff' }}>{member.name}</div>
-                                <div className="text-text-muted" style={{ fontSize: '0.9rem', marginTop: '0.25rem' }}>{member.role}</div>
-                            </div>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-                            <span style={{ color: 'var(--color-purple)', fontWeight: 'bold' }}>{member.rank}</span>
-                            {member.role !== 'Captain' ? (
-                                <button style={{ background: 'transparent', border: 'none', color: '#ff3333', cursor: 'pointer', padding: '0.5rem', borderRadius: '50%', transition: 'all 0.2s' }} onClick={() => removeMember(member.id)} onMouseOver={(e) => e.currentTarget.style.transform = 'scale(1.2)'} onMouseOut={(e) => e.currentTarget.style.transform = 'scale(1)'}>
-                                    <X size={20} />
-                                </button>
-                            ) : <div style={{width: '36px'}}></div>}
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {/* Invite Modal */}
-            <AnimatePresence>
-                {isInviting && (
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(5px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <motion.div initial={{ scale: 0.9, y: 50 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 50 }} className="glass-panel" style={{ padding: '2.5rem', width: '90%', maxWidth: '400px', position: 'relative' }}>
-                            <button onClick={() => setIsInviting(false)} style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'transparent', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}><X /></button>
-                            <h3 style={{ marginBottom: '1.5rem' }}>Deploy Invitation</h3>
-                            <form onSubmit={handleInvite}>
-                                <input type="text" placeholder="Enter Player Username" value={inviteName} onChange={(e) => setInviteName(e.target.value)} style={{ width: '100%', padding: '1rem', background: 'var(--color-surface-hover)', border: '1px solid var(--color-cyan)', borderRadius: 'var(--radius-sm)', color: '#fff', marginBottom: '1.5rem', fontSize: '1rem', fontFamily: 'var(--font-main)', outline: 'none' }} autoFocus />
-                                <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={!inviteName.trim()}>Send Cross-Node Invite</button>
-                            </form>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            {showSuccess && (
-                <div style={{ position: 'fixed', bottom: '2rem', right: '2rem', background: 'rgba(0, 240, 255, 0.1)', border: '1px solid var(--color-cyan)', padding: '1rem 2rem', borderRadius: 'var(--radius-md)', display: 'flex', alignItems: 'center', gap: '1rem', color: 'var(--color-cyan)', zIndex: 1000 }}>
-                    <CheckCircle /> Invite Transmission Successful
-                </div>
+          <div>
+            {editingName ? (
+              <form onSubmit={saveTeamName} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <input
+                  className="cb-input"
+                  value={draftTeamName}
+                  onChange={(e) => setDraftTeamName(e.target.value)}
+                  autoFocus
+                />
+                <button type="submit" className="btn btn-primary" style={{ padding: '0.6rem 0.9rem' }}>
+                  <Check size={16} />
+                </button>
+              </form>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <h1 className="text-gradient" style={{ fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', margin: 0 }}>
+                  {teamName}
+                </h1>
+                <button
+                  className="btn btn-ghost"
+                  style={{ padding: '0.35rem 0.55rem' }}
+                  onClick={() => {
+                    setDraftTeamName(teamName);
+                    setEditingName(true);
+                  }}
+                  aria-label="Rename Squad"
+                >
+                  <Edit3 size={14} />
+                </button>
+              </div>
             )}
-        </motion.div>
-    );
+            <p className="text-text-muted" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '0.35rem', fontSize: '0.9rem' }}>
+              <Users size={16} /> {members.length} Active Squad Members • Ready for 5v5 Wagers
+            </p>
+          </div>
+        </div>
+
+        <div
+          style={{
+            textAlign: 'right',
+            background: 'rgba(9, 11, 18, 0.65)',
+            padding: '1rem 1.75rem',
+            borderRadius: '14px',
+            border: '1px solid rgba(168, 85, 247, 0.35)',
+          }}
+        >
+          <span className="text-text-muted" style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+            Squad Earnings
+          </span>
+          <div className="font-mono text-gold" style={{ fontSize: '1.6rem', fontWeight: 700, marginTop: '0.2rem' }}>
+            12,450 Coins
+          </div>
+        </div>
+      </div>
+
+      {/* Roster Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+        <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Swords size={18} className="text-cyan" /> Active Roster
+        </h3>
+        <button className="btn btn-primary" onClick={() => setIsInviting(true)}>
+          <Plus size={17} /> Invite Player
+        </button>
+      </div>
+
+      {/* Roster List */}
+      <div className="glass-panel" style={{ overflow: 'hidden' }}>
+        <AnimatePresence initial={false}>
+          {members.map((member) => (
+            <motion.div
+              key={member.id}
+              layout
+              initial={{ opacity: 0, x: -16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 24 }}
+              style={{
+                padding: '1.2rem 1.5rem',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                borderBottom: '1px solid var(--color-border)',
+                borderLeft: member.role === 'Captain' ? '4px solid var(--color-cyan)' : '4px solid transparent',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <div
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '50%',
+                    background: 'rgba(255,255,255,0.04)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: `1px solid ${member.role === 'Captain' ? 'var(--color-cyan)' : 'var(--color-border)'}`,
+                  }}
+                >
+                  {member.role === 'Captain' ? (
+                    <Star size={20} className="text-cyan" />
+                  ) : (
+                    <Users size={20} className="text-text-muted" />
+                  )}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#fff' }}>{member.name}</div>
+                  <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>{member.role}</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+                <span
+                  style={{
+                    color: 'var(--color-purple-bright)',
+                    fontWeight: 600,
+                    fontSize: '0.85rem',
+                    padding: '0.25rem 0.7rem',
+                    borderRadius: '999px',
+                    background: 'rgba(138, 43, 226, 0.14)',
+                  }}
+                >
+                  {member.rank}
+                </span>
+                {member.role !== 'Captain' ? (
+                  <button
+                    onClick={() => removeMember(member.id, member.name)}
+                    aria-label={`Remove ${member.name}`}
+                    style={{
+                      background: 'rgba(244, 63, 94, 0.1)',
+                      border: '1px solid rgba(244, 63, 94, 0.25)',
+                      color: 'var(--color-rose)',
+                      cursor: 'pointer',
+                      padding: '0.35rem',
+                      borderRadius: '8px',
+                      display: 'flex',
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                ) : (
+                  <div style={{ width: '30px' }} />
+                )}
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {/* Invite Modal */}
+      <AnimatePresence>
+        {isInviting && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsInviting(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(4, 6, 12, 0.82)',
+              backdropFilter: 'blur(6px)',
+              zIndex: 1100,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+            }}
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 24 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.92, y: 24 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-panel"
+              style={{ padding: '2rem', width: '100%', maxWidth: '400px', position: 'relative' }}
+            >
+              <button
+                onClick={() => setIsInviting(false)}
+                style={{
+                  position: 'absolute',
+                  top: '1rem',
+                  right: '1rem',
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--color-text-muted)',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={18} />
+              </button>
+              <h3 style={{ marginBottom: '0.5rem' }}>Invite Squadmate</h3>
+              <p className="text-text-muted" style={{ fontSize: '0.85rem', marginBottom: '1.25rem' }}>
+                Add a community player to {teamName}.
+              </p>
+              <form onSubmit={handleInvite}>
+                <input
+                  type="text"
+                  className="cb-input"
+                  placeholder="Enter Player Handle"
+                  value={inviteName}
+                  onChange={(e) => setInviteName(e.target.value)}
+                  style={{ marginBottom: '1.25rem' }}
+                  autoFocus
+                />
+                <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={!inviteName.trim()}>
+                  Send Squad Invite
+                </button>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
 };
+
 export default TeamManagement;

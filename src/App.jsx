@@ -1,27 +1,52 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import Navigation from './components/Navigation';
+import BackgroundFX from './components/BackgroundFX';
+import ToastContainer from './components/ToastContainer';
 import Hero from './views/Hero';
 import Dashboard from './views/Dashboard';
 import CoinStore from './views/CoinStore';
 import Matchmaking from './views/Matchmaking';
+import Community from './views/Community';
 import TeamManagement from './views/TeamManagement';
 import ResultsEngine from './views/ResultsEngine';
+
+const AnimatedRoutes = () => {
+  const location = useLocation();
+
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={location.pathname}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -10 }}
+        transition={{ duration: 0.22, ease: 'easeOut' }}
+      >
+        <Routes location={location}>
+          <Route path="/" element={<Hero />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/store" element={<CoinStore />} />
+          <Route path="/matchmaking" element={<Matchmaking />} />
+          <Route path="/community" element={<Community />} />
+          <Route path="/team" element={<TeamManagement />} />
+          <Route path="/results" element={<ResultsEngine />} />
+        </Routes>
+      </motion.div>
+    </AnimatePresence>
+  );
+};
 
 function App() {
   return (
     <Router>
       <div className="app-container">
+        <BackgroundFX />
         <Navigation />
         <main className="section-container">
-          <Routes>
-            <Route path="/" element={<Hero />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/store" element={<CoinStore />} />
-            <Route path="/matchmaking" element={<Matchmaking />} />
-            <Route path="/team" element={<TeamManagement />} />
-            <Route path="/results" element={<ResultsEngine />} />
-          </Routes>
+          <AnimatedRoutes />
         </main>
+        <ToastContainer />
       </div>
     </Router>
   );

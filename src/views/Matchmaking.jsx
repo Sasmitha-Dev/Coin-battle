@@ -1,97 +1,305 @@
-import React, { useState } from 'react';
-import { useEconomy } from '../context/EconomyContext';
+import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Search, PlusCircle, Users, MessageSquare, Coins, Swords, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { Swords, Users, Clock, AlertTriangle } from 'lucide-react';
+import { useEconomy } from '../context/useEconomy';
+import { SUPPORTED_GAMES } from '../data/seedData';
+import CreateBetModal from '../components/CreateBetModal';
+import BetSlipModal from '../components/BetSlipModal';
 
 const Matchmaking = () => {
-    const { coinBalance, deductCoins } = useEconomy();
-    const navigate = useNavigate();
-    const [selectedMatch, setSelectedMatch] = useState(null);
-    const [errorMsg, setErrorMsg] = useState('');
+  const { bets } = useEconomy();
+  const navigate = useNavigate();
 
-    const activeMatches = [
-        { id: 1, name: 'Neon Assault', mode: 'Team Deathmatch', players: '4v4', fee: 50, prize: 100, time: 'Starting in 2m' },
-        { id: 2, name: 'Gravity Node', mode: 'Capture the Flag', players: '5v5', fee: 150, prize: 300, time: 'Starting in 5m' },
-        { id: 3, name: 'Cyber Brawl', mode: 'Free for All', players: '8 Players', fee: 500, prize: 3500, time: 'High Roller Lobby' },
-    ];
+  const [selectedGame, setSelectedGame] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [activeBet, setActiveBet] = useState(null);
 
-    const handleJoinMatch = () => {
-        if (!selectedMatch) return;
-        
-        if (deductCoins(selectedMatch.fee)) {
-            // Success, navigate to results to simulate the match ending
-            navigate('/results', { state: { match: selectedMatch } });
-        } else {
-            setErrorMsg('Insufficient Coins to join this lobby. Top up in the Store.');
-            setTimeout(() => setErrorMsg(''), 3000);
-        }
-    };
+  const filteredBets = useMemo(() => {
+    return bets.filter((bet) => {
+      const matchesGame = selectedGame === 'all' || bet.game === selectedGame;
+      const matchesStatus = statusFilter === 'all' || bet.status === statusFilter;
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        bet.title.toLowerCase().includes(q) ||
+        bet.creator.toLowerCase().includes(q) ||
+        bet.options.some((o) => o.label.toLowerCase().includes(q));
+      return matchesGame && matchesStatus && matchesSearch;
+    });
+  }, [bets, selectedGame, statusFilter, searchQuery]);
 
-    return (
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} style={{ padding: '1rem 0' }}>
-            <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-                <h2 className="text-gradient" style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>Active Lobbies</h2>
-                <p className="text-text-muted">High stakes. Zero gravity. Winner takes the prize pool.</p>
-            </div>
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      style={{ paddingTop: '1rem' }}
+    >
+      {/* Header Row */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          flexWrap: 'wrap',
+          gap: '1.25rem',
+          marginBottom: '2rem',
+        }}
+      >
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-cyan)', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.4rem' }}>
+            <Swords size={16} /> COMMUNITY BETTING ARENA
+          </div>
+          <h1 style={{ fontSize: 'clamp(1.8rem, 3.5vw, 2.5rem)', margin: 0 }}>
+            Live Pools & <span className="text-gradient">Open Wagers</span>
+          </h1>
+          <p className="text-text-muted" style={{ marginTop: '0.35rem', fontSize: '0.95rem' }}>
+            Pick a side, check live community odds, or organize your own match bet.
+          </p>
+        </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '800px', margin: '0 auto' }}>
-                {activeMatches.map((match) => (
-                    <motion.div 
-                        key={match.id} 
-                        className="glass-panel" 
-                        whileHover={{ scale: 1.02, borderColor: 'var(--color-cyan)', boxShadow: '0px 0px 20px rgba(0, 240, 255, 0.2)' }}
-                        style={{ padding: '1.5rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', border: '1px solid var(--color-border)' }}
-                        onClick={() => setSelectedMatch(match)}
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button
+            className="btn btn-outline"
+            onClick={() => navigate('/results', { state: { match: { name: 'Quick Arena Duel', prize: 200 } } })}
+          >
+            <Zap size={16} /> Quick Duel Demo
+          </button>
+          <button className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
+            <PlusCircle size={17} /> Organize Bet
+          </button>
+        </div>
+      </div>
+
+      {/* Filters & Search */}
+      <div className="glass-panel" style={{ padding: '1rem 1.25rem', marginBottom: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+          {/* Search */}
+          <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '400px' }}>
+            <Search size={16} style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
+            <input
+              className="cb-input"
+              placeholder="Search teams, games, or organizers..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ paddingLeft: '2.5rem' }}
+            />
+          </div>
+
+          {/* Status Tabs */}
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'live', label: 'Live Now' },
+              { id: 'open', label: 'Open Wagers' },
+              { id: 'upcoming', label: 'Upcoming' },
+            ].map((st) => (
+              <button
+                key={st.id}
+                onClick={() => setStatusFilter(st.id)}
+                className="btn"
+                style={{
+                  padding: '0.45rem 0.9rem',
+                  fontSize: '0.82rem',
+                  borderRadius: '999px',
+                  background: statusFilter === st.id ? 'rgba(0, 240, 255, 0.16)' : 'rgba(255,255,255,0.03)',
+                  borderColor: statusFilter === st.id ? 'var(--color-cyan)' : 'var(--color-border)',
+                  color: statusFilter === st.id ? 'var(--color-cyan)' : 'var(--color-text-muted)',
+                }}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Game Filter Pills */}
+        <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
+          {SUPPORTED_GAMES.map((g) => {
+            const active = selectedGame === g.id;
+            return (
+              <button
+                key={g.id}
+                onClick={() => setSelectedGame(g.id)}
+                style={{
+                  position: 'relative',
+                  padding: '0.45rem 0.95rem',
+                  borderRadius: '999px',
+                  border: `1px solid ${active ? g.color : 'var(--color-border)'}`,
+                  background: active ? `${g.color}20` : 'transparent',
+                  color: active ? '#fff' : 'var(--color-text-muted)',
+                  fontFamily: 'var(--font-main)',
+                  fontSize: '0.82rem',
+                  fontWeight: active ? 600 : 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                {g.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bets Grid */}
+      {filteredBets.length === 0 ? (
+        <div className="glass-panel" style={{ padding: '3.5rem 1.5rem', textAlign: 'center' }}>
+          <h3 style={{ marginBottom: '0.5rem' }}>No matching bets found</h3>
+          <p className="text-text-muted" style={{ marginBottom: '1.5rem' }}>
+            Try clearing your filters or organize a brand-new bet for the community!
+          </p>
+          <button className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
+            <PlusCircle size={17} /> Create New Bet
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: '1.35rem' }}>
+          <AnimatePresence mode="popLayout">
+            {filteredBets.map((bet, index) => {
+              const gameMeta = SUPPORTED_GAMES.find((g) => g.id === bet.game) || SUPPORTED_GAMES[0];
+              const totalPool = bet.options.reduce((s, o) => s + o.pool, 0);
+              const optA = bet.options[0];
+              const optB = bet.options[1];
+              const pctA = totalPool > 0 ? Math.round((optA.pool / totalPool) * 100) : 50;
+              const pctB = 100 - pctA;
+
+              return (
+                <motion.div
+                  key={bet.id}
+                  layout
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.28, delay: Math.min(index * 0.04, 0.25) }}
+                  whileHover={{ y: -5 }}
+                  className="glass-card-interactive"
+                  onClick={() => setActiveBet(bet)}
+                  style={{
+                    padding: '1.45rem',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '1rem',
+                  }}
+                >
+                  {/* Top Badges */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          padding: '0.22rem 0.65rem',
+                          borderRadius: '999px',
+                          background: `${gameMeta.color}22`,
+                          color: gameMeta.color,
+                          border: `1px solid ${gameMeta.color}55`,
+                        }}
+                      >
+                        {gameMeta.short}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: '999px',
+                          background: 'rgba(255,255,255,0.05)',
+                          color: 'var(--color-text-muted)',
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {bet.type === 'wager' ? 'Wager' : 'Pool'}
+                      </span>
+                    </div>
+
+                    <span
+                      style={{
+                        fontSize: '0.76rem',
+                        fontWeight: 600,
+                        color: bet.status === 'live' ? 'var(--color-rose)' : 'var(--color-cyan)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                      }}
                     >
-                        <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
-                            <div style={{ padding: '1rem', background: 'var(--color-surface-hover)', borderRadius: 'var(--radius-sm)' }}>
-                                <Swords className="text-cyan" />
-                            </div>
-                            <div>
-                                <h3 style={{ marginBottom: '0.25rem' }}>{match.name}</h3>
-                                <div style={{ display: 'flex', gap: '1rem', color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
-                                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><Users size={14} /> {match.players}</span>
-                                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><Clock size={14} /> {match.time}</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div style={{ textAlign: 'right' }}>
-                            <div className="text-purple" style={{ fontWeight: 'bold', fontSize: '1.2rem' }}>Entry: {match.fee} Coins</div>
-                            <div className="text-cyan" style={{ fontSize: '0.9rem' }}>Prize: {match.prize} Coins</div>
-                        </div>
-                    </motion.div>
-                ))}
-            </div>
+                      {bet.status === 'live' && <span className="live-dot" />}
+                      {bet.startsAt}
+                    </span>
+                  </div>
 
-            <AnimatePresence>
-                {selectedMatch && (
-                    <motion.div 
-                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(5px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                    >
-                        <motion.div 
-                            initial={{ scale: 0.9, y: 50 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 50 }}
-                            className="glass-panel" style={{ padding: '2.5rem', width: '90%', maxWidth: '400px', textAlign: 'center' }}
-                        >
-                            <h3 style={{ marginBottom: '1rem' }}>Join {selectedMatch.name}?</h3>
-                            <p className="text-text-muted" style={{ marginBottom: '2rem' }}>This will deduct {selectedMatch.fee} coins from your balance.</p>
-                            
-                            {errorMsg && (
-                                <div style={{ color: '#ff3333', marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', background: 'rgba(255, 51, 51, 0.1)', padding: '1rem', borderRadius: 'var(--radius-sm)' }}>
-                                    <AlertTriangle size={18} /> {errorMsg}
-                                </div>
-                            )}
+                  {/* Title & Host */}
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.14rem', lineHeight: 1.3 }}>{bet.title}</h3>
+                    <div className="text-text-muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
+                      Hosted by <strong style={{ color: '#e2e8f0' }}>{bet.creator}</strong> • Min {bet.minBet} Coins
+                    </div>
+                  </div>
 
-                            <div style={{ display: 'flex', gap: '1rem' }}>
-                                <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedMatch(null)}>Cancel</button>
-                                <button className="btn btn-primary" style={{ flex: 1 }} onClick={handleJoinMatch}>Confirm Join</button>
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </motion.div>
-    );
+                  {/* Sides & Animated Pool Bar */}
+                  <div
+                    style={{
+                      background: 'rgba(9, 11, 18, 0.55)',
+                      padding: '0.85rem',
+                      borderRadius: '10px',
+                      border: '1px solid var(--color-border)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', fontWeight: 600, marginBottom: '0.45rem' }}>
+                      <span className="text-cyan">{optA.label}</span>
+                      <span className="text-purple">{optB.label}</span>
+                    </div>
+                    <div style={{ height: '7px', borderRadius: '999px', background: 'rgba(168, 85, 247, 0.32)', overflow: 'hidden', marginBottom: '0.4rem' }}>
+                      <div style={{ width: `${pctA}%`, height: '100%', background: 'linear-gradient(90deg, #00f0ff, #38bdf8)' }} />
+                    </div>
+                    <div className="font-mono text-text-muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                      <span>{pctA}% ({optA.pool.toLocaleString()})</span>
+                      <span>{pctB}% ({optB.pool.toLocaleString()})</span>
+                    </div>
+                  </div>
+
+                  {/* Footer */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginTop: 'auto',
+                      paddingTop: '0.5rem',
+                      borderTop: '1px solid var(--color-border)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <Users size={14} /> {bet.participants}
+                      </span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <MessageSquare size={14} /> {bet.comments.length}
+                      </span>
+                    </div>
+
+                    <span className="font-mono text-gold" style={{ fontSize: '0.86rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <Coins size={14} /> {totalPool.toLocaleString()}
+                    </span>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {showCreateModal && <CreateBetModal onClose={() => setShowCreateModal(false)} />}
+        {activeBet && <BetSlipModal bet={activeBet} onClose={() => setActiveBet(null)} />}
+      </AnimatePresence>
+    </motion.div>
+  );
 };
+
 export default Matchmaking;

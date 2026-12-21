@@ -1,85 +1,345 @@
-import React from 'react';
-import { useEconomy } from '../context/EconomyContext';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { User, Trophy, Activity, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import {
+  User,
+  Trophy,
+  Activity,
+  ArrowUpRight,
+  ArrowDownRight,
+  CheckCircle2,
+  XCircle,
+  Edit3,
+  Check,
+  Coins,
+  Clock,
+} from 'lucide-react';
+import { useEconomy } from '../context/useEconomy';
+import AnimatedCounter from '../components/AnimatedCounter';
 
 const Dashboard = () => {
-    const { coinBalance } = useEconomy();
+  const { coinBalance, profile, updateProfile, userBets, resolveUserBet, transactions } = useEconomy();
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftName, setDraftName] = useState(profile.name);
+  const [draftBio, setDraftBio] = useState(profile.bio);
 
-    const matchHistory = [
-        { id: 1, result: 'Victory', mode: 'Team Deathmatch', coins: '+50', date: '2 Hours Ago', isWin: true },
-        { id: 2, result: 'Defeat', mode: 'Capture the Flag', coins: '-20', date: '5 Hours Ago', isWin: false },
-        { id: 3, result: 'Victory', mode: 'Free for All', coins: '+100', date: '1 Day Ago', isWin: true },
-    ];
+  const settledBets = userBets.filter((b) => b.status !== 'active');
+  const wonBets = userBets.filter((b) => b.status === 'won');
+  const activeBets = userBets.filter((b) => b.status === 'active');
+  const winRate = settledBets.length > 0 ? Math.round((wonBets.length / settledBets.length) * 100) : 0;
 
-    return (
-        <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="dashboard-container"
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem', padding: '1rem 0' }}
-        >
-            {/* Profile Summary */}
-            <div className="glass-panel" style={{ padding: '2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-                <div style={{ width: '100px', height: '100px', borderRadius: '50%', background: 'var(--color-surface-hover)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem', border: '2px solid var(--color-purple)' }}>
-                    <User size={48} className="text-purple" />
-                </div>
-                <h2>Player_One</h2>
-                <p className="text-text-muted">Pro Tier</p>
-                <div style={{ marginTop: '2rem', display: 'flex', gap: '2rem', justifyContent: 'center' }}>
-                    <div>
-                        <h3 className="text-cyan">154</h3>
-                        <p className="text-text-muted">Matches</p>
-                    </div>
-                    <div>
-                        <h3 className="text-purple">98</h3>
-                        <p className="text-text-muted">Wins</p>
-                    </div>
-                </div>
+  const totalEarned = transactions
+    .filter((t) => t.amount > 0)
+    .reduce((sum, t) => sum + t.amount, 0);
+  const totalWagered = Math.abs(
+    transactions.filter((t) => t.amount < 0).reduce((sum, t) => sum + t.amount, 0)
+  );
+
+  const handleSaveProfile = (e) => {
+    e.preventDefault();
+    if (!draftName.trim()) return;
+    updateProfile({ name: draftName.trim(), bio: draftBio.trim() });
+    setIsEditing(false);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', paddingTop: '1rem' }}
+    >
+      {/* Top Row: Profile + Economy KPIs */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+        {/* Profile Card */}
+        <div className="glass-panel" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <div
+                style={{
+                  width: '64px',
+                  height: '64px',
+                  borderRadius: '50%',
+                  background: 'linear-gradient(135deg, rgba(0,240,255,0.2), rgba(138,43,226,0.3))',
+                  border: '2px solid var(--color-cyan)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <User size={30} className="text-cyan" />
+              </div>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.4rem' }}>{profile.name}</h2>
+                <span
+                  style={{
+                    display: 'inline-block',
+                    marginTop: '0.25rem',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    padding: '0.18rem 0.6rem',
+                    borderRadius: '999px',
+                    background: 'rgba(138, 43, 226, 0.22)',
+                    color: 'var(--color-purple-bright)',
+                  }}
+                >
+                  {profile.tier}
+                </span>
+              </div>
             </div>
 
-            {/* Economy Summary */}
-            <div className="glass-panel" style={{ padding: '2rem', display: 'flex', flexDirection: 'column' }}>
-                <h3 className="text-gradient" style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Activity /> Economy Overview
-                </h3>
-                <div style={{ padding: '1.5rem', background: 'var(--color-surface-hover)', borderRadius: 'var(--radius-md)', marginBottom: '1rem', border: '1px solid var(--color-cyan)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span className="text-text-muted">Current Balance</span>
-                    <span className="text-cyan" style={{ fontSize: '1.5rem', fontWeight: '800' }}>{coinBalance.toLocaleString()}</span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                    <div style={{ padding: '1rem', background: 'var(--color-surface-hover)', borderRadius: 'var(--radius-sm)', borderLeft: '3px solid #00ff00' }}>
-                        <span className="text-text-muted" style={{ fontSize: '0.9rem' }}>Total Earned</span>
-                        <h4 style={{ color: '#00ff00', marginTop: '0.5rem' }}>+5,400</h4>
-                    </div>
-                    <div style={{ padding: '1rem', background: 'var(--color-surface-hover)', borderRadius: 'var(--radius-sm)', borderLeft: '3px solid #ff3333' }}>
-                        <span className="text-text-muted" style={{ fontSize: '0.9rem' }}>Total Spent</span>
-                        <h4 style={{ color: '#ff3333', marginTop: '0.5rem' }}>-4,400</h4>
-                    </div>
-                </div>
-            </div>
+            <button
+              className="btn btn-ghost"
+              style={{ padding: '0.45rem 0.7rem', fontSize: '0.8rem' }}
+              onClick={() => setIsEditing((v) => !v)}
+            >
+              <Edit3 size={14} /> {isEditing ? 'Cancel' : 'Edit'}
+            </button>
+          </div>
 
-            {/* Recent Match History */}
-            <div className="glass-panel" style={{ padding: '2rem', gridColumn: '1 / -1' }}>
-                <h3 className="text-gradient" style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Trophy /> Match History
-                </h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    {matchHistory.map((match) => (
-                        <div key={match.id} style={{ padding: '1.5rem', background: 'var(--color-surface-hover)', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderLeft: `3px solid ${match.isWin ? 'var(--color-cyan)' : 'var(--color-purple)'}` }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                                <span style={{ fontWeight: '600', fontSize: '1.1rem' }}>{match.result}</span>
-                                <span className="text-text-muted">{match.mode} • {match.date}</span>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: match.isWin ? 'var(--color-cyan)' : 'var(--color-purple)' }}>
-                                {match.isWin ? <ArrowUpRight /> : <ArrowDownRight />}
-                                <span style={{ fontWeight: '800', fontSize: '1.2rem' }}>{match.coins}</span>
-                            </div>
-                        </div>
-                    ))}
-                </div>
+          {isEditing ? (
+            <form onSubmit={handleSaveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              <input
+                className="cb-input"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                placeholder="Username"
+              />
+              <input
+                className="cb-input"
+                value={draftBio}
+                onChange={(e) => setDraftBio(e.target.value)}
+                placeholder="Short bio"
+              />
+              <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-end' }}>
+                <Check size={15} /> Save
+              </button>
+            </form>
+          ) : (
+            <p className="text-text-muted" style={{ fontSize: '0.9rem', lineHeight: 1.5 }}>
+              {profile.bio}
+            </p>
+          )}
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '0.75rem',
+              paddingTop: '1rem',
+              borderTop: '1px solid var(--color-border)',
+              textAlign: 'center',
+            }}
+          >
+            <div>
+              <div className="font-mono text-cyan" style={{ fontSize: '1.35rem', fontWeight: 700 }}>
+                {userBets.length}
+              </div>
+              <div className="text-text-muted" style={{ fontSize: '0.76rem' }}>Total Bets</div>
             </div>
-        </motion.div>
-    );
+            <div>
+              <div className="font-mono text-emerald" style={{ fontSize: '1.35rem', fontWeight: 700 }}>
+                {wonBets.length}
+              </div>
+              <div className="text-text-muted" style={{ fontSize: '0.76rem' }}>Wins</div>
+            </div>
+            <div>
+              <div className="font-mono text-purple" style={{ fontSize: '1.35rem', fontWeight: 700 }}>
+                {winRate}%
+              </div>
+              <div className="text-text-muted" style={{ fontSize: '0.76rem' }}>Win Rate</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Economy Overview Card */}
+        <div className="glass-panel" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Activity size={20} className="text-cyan" /> Wallet & Economy
+          </h3>
+
+          <div
+            style={{
+              padding: '1.25rem',
+              borderRadius: '12px',
+              background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.08), rgba(138, 43, 226, 0.1))',
+              border: '1px solid rgba(0, 240, 255, 0.35)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <div>
+              <div className="text-text-muted" style={{ fontSize: '0.8rem' }}>Available Balance</div>
+              <div className="font-mono text-gold" style={{ fontSize: '2rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Coins size={24} />
+                <AnimatedCounter value={coinBalance} />
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div className="text-text-muted" style={{ fontSize: '0.8rem' }}>Active Stakes</div>
+              <div className="font-mono text-cyan" style={{ fontSize: '1.25rem', fontWeight: 700 }}>
+                {activeBets.length}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
+            <div
+              style={{
+                padding: '1rem',
+                borderRadius: '10px',
+                background: 'rgba(16, 185, 129, 0.08)',
+                borderLeft: '3px solid var(--color-emerald)',
+              }}
+            >
+              <div className="text-text-muted" style={{ fontSize: '0.78rem' }}>Total Inflow</div>
+              <div className="font-mono text-emerald" style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.25rem' }}>
+                +{totalEarned.toLocaleString()}
+              </div>
+            </div>
+            <div
+              style={{
+                padding: '1rem',
+                borderRadius: '10px',
+                background: 'rgba(244, 63, 94, 0.08)',
+                borderLeft: '3px solid var(--color-rose)',
+              }}
+            >
+              <div className="text-text-muted" style={{ fontSize: '0.78rem' }}>Total Wagered</div>
+              <div className="font-mono text-rose" style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.25rem' }}>
+                -{totalWagered.toLocaleString()}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* My Bets (with interactive Simulate Settle for demo) */}
+      <div className="glass-panel" style={{ padding: '1.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.25rem' }}>
+          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Trophy size={20} className="text-gold" /> My Active & Settled Bets
+          </h3>
+          <span className="text-text-muted" style={{ fontSize: '0.8rem' }}>
+            Demo controls: settle active bets to test instant coin payouts
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          {userBets.map((ub) => {
+            const borderCol =
+              ub.status === 'won'
+                ? 'var(--color-emerald)'
+                : ub.status === 'lost'
+                ? 'var(--color-rose)'
+                : 'var(--color-cyan)';
+
+            return (
+              <motion.div
+                key={ub.id}
+                layout
+                style={{
+                  padding: '1.1rem 1.25rem',
+                  borderRadius: '12px',
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid var(--color-border)',
+                  borderLeft: `4px solid ${borderCol}`,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '1rem',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '1.02rem' }}>{ub.title}</div>
+                  <div className="text-text-muted" style={{ fontSize: '0.82rem', marginTop: '0.2rem' }}>
+                    Pick: <strong className="text-cyan">{ub.optionLabel}</strong> • Stake:{' '}
+                    <span className="font-mono">{ub.stake}</span> • Est. Payout:{' '}
+                    <span className="font-mono text-gold">{ub.potentialPayout}</span> • {ub.placedAt}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  {ub.status === 'active' ? (
+                    <>
+                      <button
+                        className="btn btn-outline"
+                        style={{ padding: '0.4rem 0.8rem', fontSize: '0.78rem', borderColor: 'var(--color-emerald)', color: 'var(--color-emerald)' }}
+                        onClick={() => resolveUserBet(ub.id, true)}
+                      >
+                        <CheckCircle2 size={14} /> Simulate Win
+                      </button>
+                      <button
+                        className="btn btn-ghost"
+                        style={{ padding: '0.4rem 0.8rem', fontSize: '0.78rem', color: 'var(--color-rose)' }}
+                        onClick={() => resolveUserBet(ub.id, false)}
+                      >
+                        <XCircle size={14} /> Simulate Loss
+                      </button>
+                    </>
+                  ) : (
+                    <span
+                      className="font-mono"
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '0.9rem',
+                        color: ub.status === 'won' ? 'var(--color-emerald)' : 'var(--color-rose)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                      }}
+                    >
+                      {ub.status === 'won' ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+                      {ub.status === 'won' ? `+${ub.potentialPayout} WON` : `-${ub.stake} LOST`}
+                    </span>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Transaction History */}
+      <div className="glass-panel" style={{ padding: '1.75rem' }}>
+        <h3 style={{ margin: '0 0 1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Clock size={19} className="text-purple" /> Recent Ledger
+        </h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          {transactions.slice(0, 8).map((tx) => (
+            <div
+              key={tx.id}
+              style={{
+                padding: '0.85rem 1rem',
+                borderRadius: '10px',
+                background: 'rgba(255,255,255,0.025)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '1rem',
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 500, fontSize: '0.92rem' }}>{tx.label}</div>
+                <div className="text-text-muted" style={{ fontSize: '0.75rem' }}>{tx.time}</div>
+              </div>
+              <div
+                className="font-mono"
+                style={{
+                  fontWeight: 700,
+                  color: tx.amount >= 0 ? 'var(--color-emerald)' : 'var(--color-rose)',
+                }}
+              >
+                {tx.amount >= 0 ? `+${tx.amount}` : tx.amount}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </motion.div>
+  );
 };
+
 export default Dashboard;
