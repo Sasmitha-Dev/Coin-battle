@@ -1,0 +1,163 @@
+-- ============================================================================
+-- Coin Battle — Supabase Database Schema & Row Level Security (RLS)
+-- Run this entire script in your Supabase Dashboard -> SQL Editor.
+-- ============================================================================
+
+-- 1. Player Profiles & Wallets
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL DEFAULT 'Player_One',
+  tier TEXT NOT NULL DEFAULT 'Pro Tier',
+  bio TEXT NOT NULL DEFAULT 'Competitive tactician & community bettor.',
+  favorite_game TEXT NOT NULL DEFAULT 'valorant',
+  coin_balance INTEGER NOT NULL DEFAULT 1250,
+  last_daily_claim TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 2. Community Bets & Wager Lobbies
+CREATE TABLE IF NOT EXISTS public.bets (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  game TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'pool', -- 'pool' | 'wager' | 'upcoming'
+  status TEXT NOT NULL DEFAULT 'live', -- 'live' | 'open' | 'upcoming' | 'settled'
+  creator TEXT NOT NULL,
+  starts_at TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  min_bet INTEGER NOT NULL DEFAULT 25,
+  max_bet INTEGER NOT NULL DEFAULT 2500,
+  participants INTEGER NOT NULL DEFAULT 0,
+  opt_a_id TEXT NOT NULL DEFAULT 'opt-a',
+  opt_a_label TEXT NOT NULL,
+  opt_a_pool INTEGER NOT NULL DEFAULT 0,
+  opt_a_backers INTEGER NOT NULL DEFAULT 0,
+  opt_b_id TEXT NOT NULL DEFAULT 'opt-b',
+  opt_b_label TEXT NOT NULL,
+  opt_b_pool INTEGER NOT NULL DEFAULT 0,
+  opt_b_backers INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 3. Per-Bet Community Comments
+CREATE TABLE IF NOT EXISTS public.bet_comments (
+  id TEXT PRIMARY KEY,
+  bet_id TEXT NOT NULL REFERENCES public.bets(id) ON DELETE CASCADE,
+  author TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 4. User Placed Bets
+CREATE TABLE IF NOT EXISTS public.user_bets (
+  id TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL DEFAULT 'player-one',
+  bet_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  game TEXT NOT NULL,
+  option_id TEXT NOT NULL,
+  option_label TEXT NOT NULL,
+  stake INTEGER NOT NULL,
+  potential_payout INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active', -- 'active' | 'won' | 'lost'
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 5. Coin Economy Ledger / Transactions
+CREATE TABLE IF NOT EXISTS public.transactions (
+  id TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL DEFAULT 'player-one',
+  type TEXT NOT NULL, -- 'bet_placed' | 'bet_won' | 'deposit' | 'bonus'
+  label TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 6. Community Lounge Feed Posts
+CREATE TABLE IF NOT EXISTS public.community_posts (
+  id TEXT PRIMARY KEY,
+  author TEXT NOT NULL,
+  avatar TEXT NOT NULL,
+  badge TEXT NOT NULL DEFAULT 'Contender',
+  game TEXT NOT NULL DEFAULT 'all',
+  message TEXT NOT NULL,
+  likes INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ============================================================================
+-- Enable Row Level Security (RLS)
+-- ============================================================================
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bet_comments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_bets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.community_posts ENABLE ROW LEVEL SECURITY;
+
+-- Note: These policies allow public/anon read & write so Coin Battle works
+-- immediately without a login wall. When you add Supabase Auth later,
+-- replace `USING (true)` / `WITH CHECK (true)` on user-owned rows with `auth.uid()`.
+
+-- Profiles policies
+DROP POLICY IF EXISTS "Public profiles access" ON public.profiles;
+CREATE POLICY "Public profiles access" ON public.profiles
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+-- Bets policies
+DROP POLICY IF EXISTS "Public bets read" ON public.bets;
+CREATE POLICY "Public bets read" ON public.bets
+  FOR SELECT TO anon, authenticated USING (true);
+
+DROP POLICY IF EXISTS "Public bets insert" ON public.bets;
+CREATE POLICY "Public bets insert" ON public.bets
+  FOR INSERT TO anon, authenticated WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public bets update" ON public.bets;
+CREATE POLICY "Public bets update" ON public.bets
+  FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
+
+-- Bet comments policies
+DROP POLICY IF EXISTS "Public bet_comments access" ON public.bet_comments;
+CREATE POLICY "Public bet_comments access" ON public.bet_comments
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+-- User bets policies
+DROP POLICY IF EXISTS "Public user_bets access" ON public.user_bets;
+CREATE POLICY "Public user_bets access" ON public.user_bets
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+-- Transactions policies
+DROP POLICY IF EXISTS "Public transactions access" ON public.transactions;
+CREATE POLICY "Public transactions access" ON public.transactions
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+-- Community posts policies
+DROP POLICY IF EXISTS "Public community_posts access" ON public.community_posts;
+CREATE POLICY "Public community_posts access" ON public.community_posts
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+-- ============================================================================
+-- Seed Initial Community Data (Idempotent)
+-- ============================================================================
+INSERT INTO public.bets (id, title, game, type, status, creator, starts_at, description, min_bet, max_bet, participants, opt_a_label, opt_a_pool, opt_a_backers, opt_b_label, opt_b_pool, opt_b_backers)
+VALUES
+  ('bet-101', 'VCT Americas: Sentinels vs Cloud9', 'valorant', 'pool', 'live', 'VCT_Insider', 'LIVE NOW', 'Best of 3 map series. Community pool settles automatically on final map win.', 25, 2500, 142, 'Sentinels', 18400, 89, 'Cloud9', 11200, 53),
+  ('bet-102', 'CS2 Faceit Level 10 — 5v5 Mirage Wager', 'cs2', 'wager', 'open', 'Kaos_AWP', 'Starts in 8m', 'Open 5v5 squad wager. Captain vs Captain draft. Anti-cheat required.', 100, 1000, 18, 'Team Kaos', 4200, 10, 'Challenger Stack', 3600, 8),
+  ('bet-103', 'LCK Showdown: T1 vs Gen.G', 'lol', 'upcoming', 'upcoming', 'RiftOracle', 'Starts in 45m', 'Bo5 Grand Finals rematch. First Baron & series winner predictions open.', 50, 5000, 316, 'T1', 42500, 184, 'Gen.G', 36900, 132),
+  ('bet-104', 'Rocket League 2v2 SSL Showmatch', 'rocket-league', 'wager', 'live', 'BoostGod', 'LIVE • Game 3/5', 'High-flying aerial 2v2 showdown. Winner takes 95% of community & player pool.', 20, 1500, 64, 'FlipReset Duo', 6400, 37, 'DemoKings', 4900, 27)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.bet_comments (id, bet_id, author, text)
+VALUES
+  ('c1', 'bet-101', 'NeonSamurai', 'TenZ is locked in tonight, easy Sentinels 2-0.'),
+  ('c2', 'bet-101', 'CypherPulse', 'C9 upset odds are too juicy to pass up!'),
+  ('c3', 'bet-102', 'Kaos_AWP', 'Need 2 more riflers on Challenger side, let us run it!')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.community_posts (id, author, avatar, badge, game, message, likes)
+VALUES
+  ('feed-1', 'NeonSamurai', 'NS', 'High Roller', 'valorant', 'Just dropped 500 Coins on Sentinels! Who else is riding the wave tonight?', 24),
+  ('feed-2', 'Kaos_AWP', 'KA', 'Organizer', 'cs2', 'Hosted a fresh 5v5 Mirage wager lobby. Looking for a solid challenger squad — 100 Coin entry.', 18),
+  ('feed-3', 'RiftOracle', 'RO', 'Top Analyst', 'lol', 'Gen.G vs T1 odds are almost 50/50 right now. Best value match of the weekend.', 41)
+ON CONFLICT (id) DO NOTHING;
