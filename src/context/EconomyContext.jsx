@@ -129,6 +129,7 @@ export const EconomyProvider = ({ children }) => {
   );
   const [toasts, setToasts] = useState([]);
   const [authPrompt, setAuthPrompt] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -525,6 +526,14 @@ export const EconomyProvider = ({ children }) => {
     },
     [isLoggedIn]
   );
+
+  const requestConfirm = useCallback(({ title = 'Are you sure you want to confirm?', message, confirmLabel = 'Yes, Confirm', tone = 'default', onConfirm }) => {
+    setConfirmState({ title, message, confirmLabel, tone, onConfirm });
+  }, []);
+
+  const closeConfirm = useCallback(() => {
+    setConfirmState(null);
+  }, []);
 
   const syncBalanceToSupabase = useCallback(
     (nextBalance, extra = {}) => {
@@ -2541,6 +2550,9 @@ export const EconomyProvider = ({ children }) => {
         authPrompt,
         setAuthPrompt,
         requireAuth,
+        confirmState,
+        requestConfirm,
+        closeConfirm,
       }}
     >
       {children}

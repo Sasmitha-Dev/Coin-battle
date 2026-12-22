@@ -32,6 +32,7 @@ const CoinStore = () => {
     paymentRequests,
     playerId,
     pushToast,
+    requestConfirm,
   } = useEconomy();
 
   const [selectedPackage, setSelectedPackage] = useState(null);
@@ -80,17 +81,22 @@ const CoinStore = () => {
     e.preventDefault();
     if (!selectedPackage || !senderBank.trim() || !receiptName) return;
 
-    submitPaymentRequest({
-      packageName: selectedPackage.name,
-      coinAmount: selectedPackage.amount,
-      priceLabel: selectedPackage.price,
-      referenceCode,
-      senderBank,
-      receiptName,
-      receiptData,
-      note,
+    requestConfirm({
+      message: `Submit bank transfer receipt (Ref: ${referenceCode}) for ${selectedPackage.amount.toLocaleString()} Cron Coins?`,
+      onConfirm: () => {
+        submitPaymentRequest({
+          packageName: selectedPackage.name,
+          coinAmount: selectedPackage.amount,
+          priceLabel: selectedPackage.price,
+          referenceCode,
+          senderBank,
+          receiptName,
+          receiptData,
+          note,
+        });
+        setSubmittedSuccess(true);
+      },
     });
-    setSubmittedSuccess(true);
   };
 
   const myRequests = paymentRequests.filter((r) => r.playerId === playerId || r.playerId === 'player-one');

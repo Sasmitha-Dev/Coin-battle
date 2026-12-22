@@ -21,7 +21,7 @@ import { useEconomy } from '../context/useEconomy';
 import AnimatedCounter from '../components/AnimatedCounter';
 
 const Dashboard = () => {
-  const { coinBalance, profile, updateProfile, userBets, resolveUserBet, transactions, redeemReferralCode, pushToast } = useEconomy();
+  const { coinBalance, profile, updateProfile, userBets, resolveUserBet, transactions, redeemReferralCode, pushToast, requestConfirm } = useEconomy();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -299,12 +299,17 @@ const Dashboard = () => {
             </div>
           ) : (
             <form
-              onSubmit={async (e) => {
+              onSubmit={(e) => {
                 e.preventDefault();
-                setRedeemingRef(true);
-                const res = await redeemReferralCode(referralInput);
-                if (res?.ok) setReferralInput('');
-                setRedeemingRef(false);
+                requestConfirm({
+                  message: `Redeem Referral ID "${referralInput.trim().toUpperCase()}"? You can only redeem 1 referral ID per account.`,
+                  onConfirm: async () => {
+                    setRedeemingRef(true);
+                    const res = await redeemReferralCode(referralInput);
+                    if (res?.ok) setReferralInput('');
+                    setRedeemingRef(false);
+                  },
+                });
               }}
               style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}
             >

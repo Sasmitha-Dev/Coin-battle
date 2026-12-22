@@ -4,6 +4,7 @@ import Navigation from './components/Navigation';
 import BackgroundFX from './components/BackgroundFX';
 import ToastContainer from './components/ToastContainer';
 import AuthRequiredModal from './components/AuthRequiredModal';
+import ConfirmModal from './components/ConfirmModal';
 import Footer from './components/Footer';
 import Hero from './views/Hero';
 import Dashboard from './views/Dashboard';
@@ -57,6 +58,7 @@ function App() {
         <Footer />
         <ToastContainer />
         <AuthRequiredModal />
+        <ConfirmModal />
       </div>
     </Router>
   );

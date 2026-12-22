@@ -65,6 +65,7 @@ const AdminPortal = () => {
     updateNotification,
     deleteNotification,
     pushToast,
+    requestConfirm,
   } = useEconomy();
 
   const [tab, setTab] = useState('payments'); // 'payments' | 'matches' | 'events' | 'games' | 'users' | 'notices'
@@ -335,51 +336,66 @@ const AdminPortal = () => {
   const handleAddUser = (e) => {
     e.preventDefault();
     if (!newUserName.trim() || !newUserEmail.trim()) return;
-    adminAddUser({
-      name: newUserName,
-      email: newUserEmail,
-      coinBalance: newUserCoins,
+    requestConfirm({
+      message: `Add user "${newUserName.trim()}" (${newUserEmail.trim()}) with ${newUserCoins} Free Cron Coins?`,
+      onConfirm: () => {
+        adminAddUser({
+          name: newUserName,
+          email: newUserEmail,
+          coinBalance: newUserCoins,
+        });
+        setNewUserName('');
+        setNewUserEmail('');
+        setNewUserCoins(0);
+      },
     });
-    setNewUserName('');
-    setNewUserEmail('');
-    setNewUserCoins(0);
   };
 
   const handleOrganizeMatch = (e) => {
     e.preventDefault();
     if (!matchTitle.trim() || !matchSideA.trim() || !matchSideB.trim()) return;
-    adminOrganizeMatch({
-      title: matchTitle,
-      game: matchGame,
-      type: 'pool',
-      sideA: matchSideA,
-      sideB: matchSideB,
-      minBet: 100,
-      maxBet: 2500,
-      startsAt: matchStartsAt,
-      liveUrl: matchLiveUrl,
-      initialStake: 0,
+    requestConfirm({
+      message: `Publish match "${matchTitle.trim()}" (${matchSideA.trim()} vs ${matchSideB.trim()}) and notify all users?`,
+      onConfirm: () => {
+        adminOrganizeMatch({
+          title: matchTitle,
+          game: matchGame,
+          type: 'pool',
+          sideA: matchSideA,
+          sideB: matchSideB,
+          minBet: 100,
+          maxBet: 2500,
+          startsAt: matchStartsAt,
+          liveUrl: matchLiveUrl,
+          initialStake: 0,
+        });
+        setMatchTitle('');
+        setMatchSideA('');
+        setMatchSideB('');
+        setMatchLiveUrl('');
+      },
     });
-    setMatchTitle('');
-    setMatchSideA('');
-    setMatchSideB('');
-    setMatchLiveUrl('');
   };
 
   const handleCreateEvent = (e) => {
     e.preventDefault();
     if (!evtTitle.trim()) return;
-    createEvent({
-      title: evtTitle,
-      game: evtGame,
-      startsAt: evtStartsAt,
-      prizePool: evtPrize,
-      posterUrl: evtPosterUrl,
-      description: evtDesc,
+    requestConfirm({
+      message: `Publish event "${evtTitle.trim()}" and notify all users?`,
+      onConfirm: () => {
+        createEvent({
+          title: evtTitle,
+          game: evtGame,
+          startsAt: evtStartsAt,
+          prizePool: evtPrize,
+          posterUrl: evtPosterUrl,
+          description: evtDesc,
+        });
+        setEvtTitle('');
+        setEvtPosterUrl('');
+        setEvtDesc('');
+      },
     });
-    setEvtTitle('');
-    setEvtPosterUrl('');
-    setEvtDesc('');
   };
 
   const handleSendNotice = (e) => {
@@ -391,24 +407,36 @@ const AdminPortal = () => {
         pushToast({ type: 'error', title: 'Select User', message: 'Choose a recipient for private notice.' });
         return;
       }
-      sendNotification({
-        targetPlayerId: target.id,
-        targetPlayerName: target.name,
-        title: notifTitle,
-        message: notifMessage,
-        type: 'private',
+      requestConfirm({
+        message: `Send private notification "${notifTitle.trim()}" to ${target.name}?`,
+        onConfirm: () => {
+          sendNotification({
+            targetPlayerId: target.id,
+            targetPlayerName: target.name,
+            title: notifTitle,
+            message: notifMessage,
+            type: 'private',
+          });
+          pushToast({ type: 'success', title: 'Private Notice Sent', message: `Sent to ${target.name}.` });
+          setNotifTitle('');
+          setNotifMessage('');
+        },
       });
-      pushToast({ type: 'success', title: 'Private Notice Sent', message: `Sent to ${target.name}.` });
     } else {
-      sendNotification({
-        title: notifTitle,
-        message: notifMessage,
-        type: 'global',
+      requestConfirm({
+        message: `Broadcast global notice "${notifTitle.trim()}" to all users?`,
+        onConfirm: () => {
+          sendNotification({
+            title: notifTitle,
+            message: notifMessage,
+            type: 'global',
+          });
+          pushToast({ type: 'success', title: 'Global Notice Sent', message: 'All users have been notified.' });
+          setNotifTitle('');
+          setNotifMessage('');
+        },
       });
-      pushToast({ type: 'success', title: 'Global Notice Sent', message: 'All users have been notified.' });
     }
-    setNotifTitle('');
-    setNotifMessage('');
   };
 
   return (
@@ -609,13 +637,27 @@ const AdminPortal = () => {
                     )}
                     {selectedPayment.status === 'waiting for payment verification' && (
                       <>
-                        <button className="btn btn-primary" onClick={() => verifyPaymentRequest(selectedPayment.id, true)}>
+                        <button
+                          className="btn btn-primary"
+                          onClick={() =>
+                            requestConfirm({
+                              message: `Verify payment ${selectedPayment.referenceCode} and credit +${selectedPayment.coinAmount.toLocaleString()} Paid Cron Coins to ${selectedPayment.playerName}?`,
+                              onConfirm: () => verifyPaymentRequest(selectedPayment.id, true),
+                            })
+                          }
+                        >
                           <CheckCircle2 size={15} /> Verify & Credit Cron Coins
                         </button>
                         <button
                           className="btn btn-ghost"
                           style={{ color: 'var(--color-rose)' }}
-                          onClick={() => verifyPaymentRequest(selectedPayment.id, false)}
+                          onClick={() =>
+                            requestConfirm({
+                              tone: 'danger',
+                              message: `Reject payment request ${selectedPayment.referenceCode} from ${selectedPayment.playerName}?`,
+                              onConfirm: () => verifyPaymentRequest(selectedPayment.id, false),
+                            })
+                          }
                         >
                           <XCircle size={15} /> Reject
                         </button>
@@ -693,22 +735,22 @@ const AdminPortal = () => {
                     </div>
                   ) : (
                     <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                      <button className="btn btn-outline" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }} onClick={() => adminSettleBet(b.id, b.options[0].id)}>
+                      <button className="btn btn-outline" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }} onClick={() => requestConfirm({ message: `Settle "${b.title}" with ${b.options[0].label} as Winner?`, onConfirm: () => adminSettleBet(b.id, b.options[0].id) })}>
                         {b.options[0].label} Won
                       </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-cyan)' }} onClick={() => adminSettleBet(b.id, b.options[1].id)}>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-cyan)' }} onClick={() => requestConfirm({ message: `Settle "${b.title}" with ${b.options[1].label} as Winner?`, onConfirm: () => adminSettleBet(b.id, b.options[1].id) })}>
                         {b.options[1].label} Won
                       </button>
                       <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }} onClick={() => setEditingItem({ kind: 'match', id: b.id, title: b.title, sub: b.startsAt, extra: b.liveUrl || '' })}>
                         <Edit3 size={13} /> Edit
                       </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => postponeBet(b.id)}>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ message: `Postpone "${b.title}" and notify all users?`, onConfirm: () => postponeBet(b.id) })}>
                         <Clock size={13} /> Postpone
                       </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => adminCancelBet(b.id)}>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel "${b.title}", refund active bets, and notify all users?`, onConfirm: () => adminCancelBet(b.id) })}>
                         <Ban size={13} /> Cancel
                       </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => deleteBet(b.id)}>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete match "${b.title}"?`, onConfirm: () => deleteBet(b.id) })}>
                         <Trash2 size={13} />
                       </button>
                     </div>
@@ -766,15 +808,15 @@ const AdminPortal = () => {
                     </button>
                     {ev.status !== 'cancelled' && (
                       <>
-                        <button className="btn btn-ghost" style={{ color: 'var(--color-gold)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => postponeEvent(ev.id)}>
+                        <button className="btn btn-ghost" style={{ color: 'var(--color-gold)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ message: `Postpone event "${ev.title}" and notify all users?`, onConfirm: () => postponeEvent(ev.id) })}>
                           <Clock size={13} /> Postpone
                         </button>
-                        <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => cancelEvent(ev.id)}>
+                        <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel event "${ev.title}" and notify all users?`, onConfirm: () => cancelEvent(ev.id) })}>
                           <Ban size={13} /> Cancel
                         </button>
                       </>
                     )}
-                    <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => deleteEvent(ev.id)}>
+                    <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete event "${ev.title}"?`, onConfirm: () => deleteEvent(ev.id) })}>
                       <Trash2 size={13} />
                     </button>
                   </div>
@@ -792,15 +834,20 @@ const AdminPortal = () => {
             onSubmit={(e) => {
               e.preventDefault();
               if (!newGameName.trim()) return;
-              addGame({
-                name: newGameName,
-                short: newGameShort,
-                color: newGameColor,
-                image: newGameImage,
+              requestConfirm({
+                message: `Add new game "${newGameName.trim()}" and notify all users?`,
+                onConfirm: () => {
+                  addGame({
+                    name: newGameName,
+                    short: newGameShort,
+                    color: newGameColor,
+                    image: newGameImage,
+                  });
+                  setNewGameName('');
+                  setNewGameShort('');
+                  setNewGameImage('');
+                },
               });
-              setNewGameName('');
-              setNewGameShort('');
-              setNewGameImage('');
             }}
             className="glass-panel"
             style={{ padding: '1.5rem' }}
@@ -857,10 +904,10 @@ const AdminPortal = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
               <h3 style={{ margin: 0 }}>Registered Users (Free vs Paid Cron Coins)</h3>
               <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem' }} onClick={adminGive80All}>
+                <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem' }} onClick={() => requestConfirm({ message: 'Grant +80 Free Cron Coins to ALL registered users?', onConfirm: adminGive80All })}>
                   <Coins size={14} /> Give All +80 Free
                 </button>
-                <button type="button" className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem', color: 'var(--color-rose)' }} onClick={adminResetAllFreeCoins}>
+                <button type="button" className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: 'Reset ALL users’ Free Cron Coins to 0? (Paid Cron Coins will remain untouched.)', onConfirm: adminResetAllFreeCoins })}>
                   Reset All Free Coins
                 </button>
               </div>
@@ -916,23 +963,28 @@ const AdminPortal = () => {
                           className="btn btn-primary"
                           style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem' }}
                           disabled={!customAmt || Number(customAmt) === 0}
-                          onClick={() => {
-                            adminAdjustCoins(u.id, Number(customAmt));
-                            setCustomCoinInputs((prev) => ({ ...prev, [u.id]: '' }));
-                          }}
+                          onClick={() =>
+                            requestConfirm({
+                              message: `Grant ${Number(customAmt) > 0 ? `+${customAmt}` : customAmt} Free Cron Coins to ${u.name}?`,
+                              onConfirm: () => {
+                                adminAdjustCoins(u.id, Number(customAmt));
+                                setCustomCoinInputs((prev) => ({ ...prev, [u.id]: '' }));
+                              },
+                            })
+                          }
                         >
                           Give
                         </button>
-                        <button className="btn btn-outline" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem' }} onClick={() => adminAdjustCoins(u.id, 80)}>
+                        <button className="btn btn-outline" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem' }} onClick={() => requestConfirm({ message: `Grant +80 Free Cron Coins to ${u.name}?`, onConfirm: () => adminAdjustCoins(u.id, 80) })}>
                           +80
                         </button>
-                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: 'var(--color-gold)' }} onClick={() => adminResetFreeCoins(u.id)}>
+                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Reset Free Cron Coins to 0 for ${u.name}? (Paid coins stay untouched.)`, onConfirm: () => adminResetFreeCoins(u.id) })}>
                           Reset Free
                         </button>
-                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: u.banned ? 'var(--color-emerald)' : 'var(--color-rose)' }} onClick={() => adminToggleBan(u.id)}>
+                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: u.banned ? 'var(--color-emerald)' : 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `${u.banned ? 'Unban' : 'Ban'} user ${u.name}?`, onConfirm: () => adminToggleBan(u.id) })}>
                           {u.banned ? 'Unban' : 'Ban'}
                         </button>
-                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: 'var(--color-rose)' }} onClick={() => adminRemoveUser(u.id)}>
+                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently remove user ${u.name}?`, onConfirm: () => adminRemoveUser(u.id) })}>
                           <Trash2 size={13} />
                         </button>
                       </td>
@@ -1001,7 +1053,7 @@ const AdminPortal = () => {
                       <button type="button" onClick={() => setEditingItem({ kind: 'notice', id: n.id, title: n.title, sub: n.message, extra: '' })} style={{ background: 'none', border: 'none', color: 'var(--color-gold)', cursor: 'pointer' }} title="Edit Notice">
                         <Edit3 size={13} />
                       </button>
-                      <button type="button" onClick={() => deleteNotification(n.id)} style={{ background: 'none', border: 'none', color: 'var(--color-rose)', cursor: 'pointer' }} title="Delete Notice">
+                      <button type="button" onClick={() => requestConfirm({ tone: 'danger', message: `Delete notice "${n.title}"?`, onConfirm: () => deleteNotification(n.id) })} style={{ background: 'none', border: 'none', color: 'var(--color-rose)', cursor: 'pointer' }} title="Delete Notice">
                         <Trash2 size={13} />
                       </button>
                     </div>

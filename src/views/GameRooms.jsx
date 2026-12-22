@@ -47,6 +47,7 @@ const GameRooms = () => {
     coinBalance,
     profile,
     requireAuth,
+    requestConfirm,
   } = useEconomy();
 
   const [selectedRoomId, setSelectedRoomId] = useState(gameRooms[0]?.id || null);
@@ -94,19 +95,24 @@ const GameRooms = () => {
 
   const handleCreateRoom = (e) => {
     e.preventDefault();
-    const created = createGameRoom({
-      name: roomName,
-      game: roomGame,
-      liveUrl: roomLiveUrl,
-      description: roomDesc,
+    requestConfirm({
+      message: `Create Game Room "${roomName.trim()}"?`,
+      onConfirm: () => {
+        const created = createGameRoom({
+          name: roomName,
+          game: roomGame,
+          liveUrl: roomLiveUrl,
+          description: roomDesc,
+        });
+        if (created) {
+          setSelectedRoomId(created.id);
+          setRoomName('');
+          setRoomLiveUrl('');
+          setRoomDesc('');
+          setShowCreateRoom(false);
+        }
+      },
     });
-    if (created) {
-      setSelectedRoomId(created.id);
-      setRoomName('');
-      setRoomLiveUrl('');
-      setRoomDesc('');
-      setShowCreateRoom(false);
-    }
   };
 
   const handlePosterUpload = (e) => {
@@ -315,13 +321,13 @@ const GameRooms = () => {
                       >
                         <Edit3 size={13} /> Edit
                       </button>
-                      <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => postponeGameRoom(activeRoom.id)}>
+                      <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ message: `Postpone room "${activeRoom.name}" and notify users?`, onConfirm: () => postponeGameRoom(activeRoom.id) })}>
                         <Clock size={13} /> Postpone
                       </button>
-                      <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => cancelGameRoom(activeRoom.id)}>
+                      <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel room "${activeRoom.name}" and notify users?`, onConfirm: () => cancelGameRoom(activeRoom.id) })}>
                         <Ban size={13} /> Cancel
                       </button>
-                      <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => deleteGameRoom(activeRoom.id)}>
+                      <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete room "${activeRoom.name}"?`, onConfirm: () => deleteGameRoom(activeRoom.id) })}>
                         <Trash2 size={13} /> Delete
                       </button>
                     </div>

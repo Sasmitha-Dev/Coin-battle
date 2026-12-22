@@ -5,7 +5,7 @@ import { useEconomy } from '../context/useEconomy';
 import GameIcon from './GameIcon';
 
 const CreateBetModal = ({ onClose }) => {
-  const { createBet, coinBalance, games, profile } = useEconomy();
+  const { createBet, coinBalance, games, profile, requestConfirm } = useEconomy();
   const insufficientForCreate = profile.role !== 'admin' && coinBalance < 100;
   const [title, setTitle] = useState('');
   const [game, setGame] = useState('valorant');
@@ -24,22 +24,27 @@ const CreateBetModal = ({ onClose }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!title.trim() || !sideA.trim() || !sideB.trim()) return;
-    const created = createBet({
-      title,
-      game,
-      type,
-      sideA,
-      sideB,
-      minBet,
-      maxBet,
-      startsAt,
-      description,
-      liveUrl,
-      initialStake: Number(initialStake) || 0,
+    requestConfirm({
+      message: `Publish "${title.trim()}" (${sideA.trim()} vs ${sideB.trim()}) with minimum bet ${minBet} Cron Coins?`,
+      onConfirm: () => {
+        const created = createBet({
+          title,
+          game,
+          type,
+          sideA,
+          sideB,
+          minBet,
+          maxBet,
+          startsAt,
+          description,
+          liveUrl,
+          initialStake: Number(initialStake) || 0,
+        });
+        if (created) {
+          onClose();
+        }
+      },
     });
-    if (created) {
-      onClose();
-    }
   };
 
   return (

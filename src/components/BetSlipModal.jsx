@@ -17,6 +17,7 @@ const BetSlipModal = ({ bet, onClose }) => {
     deleteBet,
     bets,
     profile,
+    requestConfirm,
   } = useEconomy();
   // Always read latest version of this bet from context so comments & pools update live
   const liveBet = bets.find((b) => b.id === bet.id) || bet;
@@ -48,14 +49,19 @@ const BetSlipModal = ({ bet, onClose }) => {
   const estimatedPayout = Math.round(numericStake * multiplier);
 
   const handleConfirmBet = () => {
-    const ok = placeBet({
-      betId: liveBet.id,
-      optionId: selectedOptionId,
-      stake: numericStake,
+    requestConfirm({
+      message: `Place ${numericStake.toLocaleString()} Cron Coins on "${selectedOpt.label}" in "${liveBet.title}"?`,
+      onConfirm: () => {
+        const ok = placeBet({
+          betId: liveBet.id,
+          optionId: selectedOptionId,
+          stake: numericStake,
+        });
+        if (ok) {
+          onClose();
+        }
+      },
     });
-    if (ok) {
-      onClose();
-    }
   };
 
   const handleComment = (e) => {
@@ -197,20 +203,26 @@ const BetSlipModal = ({ bet, onClose }) => {
                 <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem' }} onClick={() => setIsEditingBet(true)}>
                   <Edit3 size={13} /> Edit
                 </button>
-                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-gold)' }} onClick={() => postponeBet(liveBet.id, 'Postponed — New Time TBA')}>
+                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ message: `Postpone "${liveBet.title}" and notify users?`, onConfirm: () => postponeBet(liveBet.id, 'Postponed — New Time TBA') })}>
                   <Clock size={13} /> Postpone
                 </button>
-                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-rose)' }} onClick={() => adminCancelBet(liveBet.id)}>
+                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel "${liveBet.title}" and refund active stakes?`, onConfirm: () => adminCancelBet(liveBet.id) })}>
                   <Ban size={13} /> Cancel
                 </button>
                 <button
                   type="button"
                   className="btn btn-ghost"
                   style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-rose)' }}
-                  onClick={() => {
-                    deleteBet(liveBet.id);
-                    onClose();
-                  }}
+                  onClick={() =>
+                    requestConfirm({
+                      tone: 'danger',
+                      message: `Permanently delete "${liveBet.title}"?`,
+                      onConfirm: () => {
+                        deleteBet(liveBet.id);
+                        onClose();
+                      },
+                    })
+                  }
                 >
                   <Trash2 size={13} /> Delete
                 </button>
