@@ -49,7 +49,7 @@ const Dashboard = () => {
       style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem', paddingTop: '1rem' }}
     >
       {/* Top Row: Profile + Economy KPIs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.5rem' }}>
         {/* Profile Card */}
         <div className="glass-panel" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
@@ -59,8 +59,8 @@ const Dashboard = () => {
                   width: '64px',
                   height: '64px',
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, rgba(0,240,255,0.2), rgba(138,43,226,0.3))',
-                  border: '2px solid var(--color-cyan)',
+                  background: 'rgba(255, 107, 0, 0.14)',
+                  border: '2px solid #FF6B00',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -79,8 +79,8 @@ const Dashboard = () => {
                     fontWeight: 700,
                     padding: '0.18rem 0.6rem',
                     borderRadius: '999px',
-                    background: 'rgba(138, 43, 226, 0.22)',
-                    color: 'var(--color-purple-bright)',
+                    background: 'rgba(255, 200, 87, 0.16)',
+                    color: '#FFC857',
                   }}
                 >
                   {profile.tier}
@@ -162,8 +162,8 @@ const Dashboard = () => {
             style={{
               padding: '1.25rem',
               borderRadius: '12px',
-              background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.08), rgba(138, 43, 226, 0.1))',
-              border: '1px solid rgba(0, 240, 255, 0.35)',
+              background: 'var(--color-bg-elevated)',
+              border: '1px solid var(--color-border)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -184,7 +184,7 @@ const Dashboard = () => {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
+          <div className="grid-2-responsive" style={{ gap: '0.9rem' }}>
             <div
               style={{
                 padding: '1rem',

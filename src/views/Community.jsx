@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MessageSquare, Heart, Send, Trophy, Flame, Crown, Sparkles } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
 import { LEADERBOARD_PLAYERS, SUPPORTED_GAMES } from '../data/seedData';
+import GameIcon from '../components/GameIcon';
 
 const Community = () => {
   const { communityFeed, addCommunityPost, toggleFeedLike, profile } = useEconomy();
@@ -38,7 +39,7 @@ const Community = () => {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
           gap: '1.75rem',
           alignItems: 'start',
         }}
@@ -53,7 +54,8 @@ const Community = () => {
                   width: '34px',
                   height: '34px',
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, var(--color-cyan), var(--color-purple))',
+                  background: 'linear-gradient(135deg, #FF6B00, #FFC857)',
+                  color: '#FFFFFF',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -113,8 +115,8 @@ const Community = () => {
                             width: '36px',
                             height: '36px',
                             borderRadius: '50%',
-                            background: 'rgba(0, 240, 255, 0.14)',
-                            border: '1px solid rgba(0, 240, 255, 0.35)',
+                            background: 'rgba(255, 107, 0, 0.14)',
+                            border: '1px solid rgba(255, 107, 0, 0.4)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -133,8 +135,8 @@ const Community = () => {
                                 fontSize: '0.68rem',
                                 padding: '0.12rem 0.45rem',
                                 borderRadius: '999px',
-                                background: 'rgba(138, 43, 226, 0.2)',
-                                color: 'var(--color-purple-bright)',
+                                background: 'rgba(255, 200, 87, 0.16)',
+                                color: '#B45309',
                                 fontWeight: 600,
                               }}
                             >
@@ -150,18 +152,23 @@ const Community = () => {
                           style={{
                             fontSize: '0.7rem',
                             fontWeight: 700,
-                            padding: '0.2rem 0.55rem',
+                            padding: '0.22rem 0.6rem',
                             borderRadius: '999px',
-                            background: `${gameMeta.color}20`,
+                            background: `${gameMeta.color}18`,
                             color: gameMeta.color,
+                            border: `1px solid ${gameMeta.color}40`,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
                           }}
                         >
+                          <GameIcon gameId={post.game} size={16} />
                           {gameMeta.short}
                         </span>
                       )}
                     </div>
 
-                    <p style={{ color: '#e2e8f0', lineHeight: 1.5, fontSize: '0.94rem', marginBottom: '0.85rem' }}>
+                    <p style={{ color: 'var(--color-text)', lineHeight: 1.5, fontSize: '0.94rem', marginBottom: '0.85rem' }}>
                       {post.message}
                     </p>
 

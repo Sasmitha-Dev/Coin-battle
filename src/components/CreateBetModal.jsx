@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { X, PlusCircle, Swords, Users, Coins } from 'lucide-react';
 import { SUPPORTED_GAMES } from '../data/seedData';
 import { useEconomy } from '../context/useEconomy';
+import GameIcon from './GameIcon';
 
 const CreateBetModal = ({ onClose }) => {
   const { createBet, coinBalance } = useEconomy();
@@ -63,15 +64,14 @@ const CreateBetModal = ({ onClose }) => {
         exit={{ scale: 0.92, y: 24, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 360, damping: 28 }}
         onClick={(e) => e.stopPropagation()}
-        className="glass-panel"
+        className="glass-panel modal-card"
         style={{
           width: '100%',
           maxWidth: '560px',
           maxHeight: '90vh',
           overflowY: 'auto',
-          padding: '2rem',
           position: 'relative',
-          border: '1px solid rgba(0, 240, 255, 0.3)',
+          border: '1px solid var(--color-border-bright)',
         }}
       >
         <button
@@ -97,8 +97,8 @@ const CreateBetModal = ({ onClose }) => {
             style={{
               padding: '0.6rem',
               borderRadius: '12px',
-              background: 'rgba(0, 240, 255, 0.12)',
-              color: 'var(--color-cyan)',
+              background: 'rgba(255, 107, 0, 0.14)',
+              color: '#FF6B00',
             }}
           >
             <PlusCircle size={22} />
@@ -113,7 +113,7 @@ const CreateBetModal = ({ onClose }) => {
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {/* Bet Type Switcher */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div className="grid-2-responsive" style={{ gap: '0.75rem' }}>
             <button
               type="button"
               onClick={() => setType('pool')}
@@ -125,9 +125,9 @@ const CreateBetModal = ({ onClose }) => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '0.5rem',
-                borderColor: type === 'pool' ? 'var(--color-cyan)' : 'var(--color-border)',
-                background: type === 'pool' ? 'rgba(0, 240, 255, 0.12)' : 'transparent',
-                color: type === 'pool' ? '#fff' : 'var(--color-text-muted)',
+                borderColor: type === 'pool' ? 'var(--color-orange)' : 'var(--color-border)',
+                background: type === 'pool' ? 'rgba(255, 107, 0, 0.14)' : 'transparent',
+                color: type === 'pool' ? 'var(--color-text)' : 'var(--color-text-muted)',
                 fontWeight: 600,
               }}
             >
@@ -145,9 +145,9 @@ const CreateBetModal = ({ onClose }) => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '0.5rem',
-                borderColor: type === 'wager' ? 'var(--color-purple-bright)' : 'var(--color-border)',
-                background: type === 'wager' ? 'rgba(138, 43, 226, 0.16)' : 'transparent',
-                color: type === 'wager' ? '#fff' : 'var(--color-text-muted)',
+                borderColor: type === 'wager' ? 'var(--color-gold)' : 'var(--color-border)',
+                background: type === 'wager' ? 'rgba(255, 200, 87, 0.14)' : 'transparent',
+                color: type === 'wager' ? 'var(--color-text)' : 'var(--color-text-muted)',
                 fontWeight: 600,
               }}
             >
@@ -169,9 +169,10 @@ const CreateBetModal = ({ onClose }) => {
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div className="grid-2-responsive" style={{ gap: '0.75rem' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem' }}>
+                <GameIcon gameId={game} size={18} />
                 Game Title
               </label>
               <select className="cb-select" value={game} onChange={(e) => setGame(e.target.value)}>
@@ -195,7 +196,7 @@ const CreateBetModal = ({ onClose }) => {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div className="grid-2-responsive" style={{ gap: '0.75rem' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem' }}>
                 Side A (Team / Player 1)
@@ -222,7 +223,7 @@ const CreateBetModal = ({ onClose }) => {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
+          <div className="grid-3-responsive" style={{ gap: '0.75rem' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem' }}>
                 Min Bet

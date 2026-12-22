@@ -6,8 +6,8 @@ import { useEconomy } from '../context/useEconomy';
 const ICON_MAP = {
   success: { icon: CheckCircle2, color: 'var(--color-emerald)', bg: 'rgba(16, 185, 129, 0.12)' },
   error: { icon: XCircle, color: 'var(--color-rose)', bg: 'rgba(244, 63, 94, 0.12)' },
-  warning: { icon: AlertTriangle, color: 'var(--color-gold)', bg: 'rgba(251, 191, 36, 0.12)' },
-  info: { icon: Info, color: 'var(--color-cyan)', bg: 'rgba(0, 240, 255, 0.12)' },
+  warning: { icon: AlertTriangle, color: 'var(--color-gold)', bg: 'rgba(255, 200, 87, 0.12)' },
+  info: { icon: Info, color: 'var(--color-orange)', bg: 'rgba(255, 107, 0, 0.12)' },
 };
 
 const ToastContainer = () => {
@@ -48,7 +48,7 @@ const ToastContainer = () => {
                 alignItems: 'flex-start',
                 gap: '0.75rem',
                 borderLeft: `3px solid ${cfg.color}`,
-                background: 'rgba(14, 17, 28, 0.94)',
+                background: 'var(--color-surface-solid)',
               }}
             >
               <div
@@ -64,7 +64,7 @@ const ToastContainer = () => {
                 <Icon size={18} />
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#fff' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--color-text)' }}>
                   {toast.title}
                 </div>
                 {toast.message && (

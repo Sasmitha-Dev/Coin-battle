@@ -69,12 +69,11 @@ const AdminPortal = () => {
         }}
       >
         <div
-          className="glass-panel"
+          className="glass-panel modal-card"
           style={{
             maxWidth: '440px',
             width: '100%',
-            padding: '2.25rem',
-            border: '1px solid rgba(251, 191, 36, 0.35)',
+            border: '1px solid rgba(245, 158, 11, 0.35)',
             boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.9)',
           }}
         >
@@ -231,7 +230,7 @@ const AdminPortal = () => {
 
       {/* Tab 1: Bank Transfer Payment Verification Queue */}
       {tab === 'payments' && (
-        <div className="glass-panel" style={{ padding: '1.75rem' }}>
+        <div className="glass-panel panel-responsive">
           <h3 style={{ margin: '0 0 1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Landmark size={19} className="text-gold" /> Bank Transfer Receipts Queue
           </h3>
@@ -336,7 +335,7 @@ const AdminPortal = () => {
 
       {/* Tab 2: Match Settlement */}
       {tab === 'matches' && (
-        <div className="glass-panel" style={{ padding: '1.75rem' }}>
+        <div className="glass-panel panel-responsive">
           <h3 style={{ margin: '0 0 1.25rem' }}>Settle Active Matches</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
             {bets.map((b) => (
@@ -391,7 +390,7 @@ const AdminPortal = () => {
 
       {/* Tab 3: Players */}
       {tab === 'users' && (
-        <div className="glass-panel" style={{ padding: '1.75rem', overflowX: 'auto' }}>
+        <div className="glass-panel panel-responsive" style={{ overflowX: 'auto' }}>
           <h3 style={{ margin: '0 0 1.25rem' }}>Registered Players</h3>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>

@@ -151,7 +151,7 @@ const CoinStore = () => {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
           gap: '1.5rem',
           maxWidth: '1020px',
           margin: '0 auto 3rem',
@@ -252,7 +252,7 @@ const CoinStore = () => {
       </div>
 
       {/* User's Payment Verification Status List */}
-      <div className="glass-panel" style={{ maxWidth: '1020px', margin: '0 auto', padding: '1.75rem' }}>
+      <div className="glass-panel panel-responsive" style={{ maxWidth: '1020px', margin: '0 auto' }}>
         <h3 style={{ margin: '0 0 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Clock size={18} className="text-gold" /> My Coin Purchase & Verification Status
         </h3>
@@ -331,7 +331,7 @@ const CoinStore = () => {
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(4, 3, 12, 0.86)',
+              background: 'rgba(15, 23, 42, 0.55)',
               backdropFilter: 'blur(8px)',
               zIndex: 1100,
               display: 'flex',
@@ -345,15 +345,14 @@ const CoinStore = () => {
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.92, y: 24 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-panel"
+              className="glass-panel modal-card"
               style={{
-                padding: '2rem',
                 width: '100%',
                 maxWidth: '520px',
                 maxHeight: '90vh',
                 overflowY: 'auto',
                 position: 'relative',
-                border: '1px solid rgba(251, 191, 36, 0.4)',
+                border: '1px solid rgba(245, 158, 11, 0.4)',
               }}
             >
               <button
@@ -401,8 +400,8 @@ const CoinStore = () => {
                   {/* Temporary Bank Account Details */}
                   <div
                     style={{
-                      background: '#090817',
-                      border: '1px solid rgba(251, 191, 36, 0.35)',
+                      background: 'var(--color-bg)',
+                      border: '1px solid var(--color-border-bright)',
                       borderRadius: '8px',
                       padding: '1rem',
                       marginBottom: '1.25rem',

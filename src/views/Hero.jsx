@@ -7,6 +7,7 @@ import { SUPPORTED_GAMES } from '../data/seedData';
 import SpinningCoin from '../components/SpinningCoin';
 import CreateBetModal from '../components/CreateBetModal';
 import BetSlipModal from '../components/BetSlipModal';
+import GameIcon from '../components/GameIcon';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -40,7 +41,7 @@ const Hero = () => {
       <section
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
           alignItems: 'center',
           gap: '2rem',
           minHeight: '58vh',
@@ -56,11 +57,11 @@ const Hero = () => {
               gap: '0.55rem',
               padding: '0.35rem 0.9rem',
               borderRadius: '999px',
-              background: 'rgba(255, 197, 61, 0.12)',
-              border: '1px solid rgba(255, 197, 61, 0.4)',
+              background: 'rgba(255, 107, 0, 0.14)',
+              border: '1px solid rgba(255, 107, 0, 0.45)',
               fontSize: '0.78rem',
               fontWeight: 700,
-              color: 'var(--color-gold)',
+              color: '#EA580C',
               marginBottom: '1.25rem',
             }}
           >
@@ -139,37 +140,115 @@ const Hero = () => {
       {/* Live Stats Strip */}
       <motion.div
         variants={itemVariants}
-        className="glass-panel"
         style={{
           marginBottom: '3.25rem',
-          padding: '1.25rem 2rem',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          gap: '1.5rem',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gap: '1.15rem',
         }}
       >
-        <div>
-          <div className="text-text-muted" style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            Active Matches
+        <div
+          className="glass-panel"
+          style={{
+            padding: '1.25rem 1.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1rem',
+          }}
+        >
+          <div
+            style={{
+              width: '42px',
+              height: '42px',
+              borderRadius: '10px',
+              background: 'rgba(255, 107, 0, 0.12)',
+              border: '1px solid rgba(255, 107, 0, 0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#FF6B00',
+              flexShrink: 0,
+            }}
+          >
+            <Swords size={20} />
           </div>
-          <div className="font-mono text-cyan" style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.2rem' }}>
-            {bets.length}
+          <div>
+            <div className="text-text-muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              Active Matches
+            </div>
+            <div className="font-mono text-cyan" style={{ fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.15 }}>
+              {bets.length}
+            </div>
           </div>
         </div>
-        <div>
-          <div className="text-text-muted" style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            Coins in Pools
+
+        <div
+          className="glass-panel"
+          style={{
+            padding: '1.25rem 1.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1rem',
+          }}
+        >
+          <div
+            style={{
+              width: '42px',
+              height: '42px',
+              borderRadius: '10px',
+              background: 'rgba(255, 200, 87, 0.12)',
+              border: '1px solid rgba(255, 200, 87, 0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#FFC857',
+              flexShrink: 0,
+            }}
+          >
+            <Coins size={20} />
           </div>
-          <div className="font-mono text-gold" style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.2rem' }}>
-            {totalPool.toLocaleString()}
+          <div>
+            <div className="text-text-muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              Coins in Pools
+            </div>
+            <div className="font-mono text-gold" style={{ fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.15 }}>
+              {totalPool.toLocaleString()}
+            </div>
           </div>
         </div>
-        <div>
-          <div className="text-text-muted" style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            Community Bettors
+
+        <div
+          className="glass-panel"
+          style={{
+            padding: '1.25rem 1.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1rem',
+          }}
+        >
+          <div
+            style={{
+              width: '42px',
+              height: '42px',
+              borderRadius: '10px',
+              background: '#282F42',
+              border: '1px solid #323A4F',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#F1F5F9',
+              flexShrink: 0,
+            }}
+          >
+            <Users size={20} />
           </div>
-          <div className="font-mono text-rose" style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.2rem' }}>
-            {totalBettors.toLocaleString()}
+          <div>
+            <div className="text-text-muted" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+              Community Bettors
+            </div>
+            <div className="font-mono text-rose" style={{ fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.15 }}>
+              {totalBettors.toLocaleString()}
+            </div>
           </div>
         </div>
       </motion.div>
@@ -190,7 +269,7 @@ const Hero = () => {
           </button>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '1.25rem' }}>
           {featuredBets.map((bet) => {
             const gameMeta = SUPPORTED_GAMES.find((g) => g.id === bet.game) || SUPPORTED_GAMES[0];
             const pool = bet.options.reduce((s, o) => s + o.pool, 0);
@@ -201,21 +280,57 @@ const Hero = () => {
                 key={bet.id}
                 whileHover={{ y: -5, rotateX: 2, rotateY: -2 }}
                 className="glass-card-interactive match-card"
-                style={{ padding: '1.45rem', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '1rem' }}
+                style={{ padding: '1.25rem', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '0.95rem', overflow: 'hidden' }}
                 onClick={() => setActiveBet(bet)}
               >
+                {gameMeta.image && (
+                  <div
+                    style={{
+                      margin: '-1.25rem -1.25rem 0.15rem',
+                      height: '128px',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      borderBottom: '1px solid var(--color-border)',
+                    }}
+                  >
+                    <img
+                      src={gameMeta.image}
+                      alt={gameMeta.name}
+                      loading="lazy"
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: 'block',
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.55) 100%)',
+                        pointerEvents: 'none',
+                      }}
+                    />
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span
                     style={{
                       fontSize: '0.72rem',
                       fontWeight: 700,
-                      padding: '0.2rem 0.6rem',
-                      borderRadius: '4px',
-                      background: `${gameMeta.color}22`,
+                      padding: '0.24rem 0.65rem',
+                      borderRadius: '6px',
+                      background: `${gameMeta.color}18`,
                       color: gameMeta.color,
-                      border: `1px solid ${gameMeta.color}55`,
+                      border: `1px solid ${gameMeta.color}45`,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.4rem',
                     }}
                   >
+                    <GameIcon gameId={bet.game} size={20} />
                     {gameMeta.name}
                   </span>
                   <span style={{ fontSize: '0.78rem', color: bet.status === 'live' ? 'var(--color-rose)' : 'var(--color-gold)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -231,8 +346,8 @@ const Hero = () => {
                     <span className="text-cyan">{bet.options[0].label} ({pctA}%)</span>
                     <span className="text-rose">{bet.options[1].label} ({100 - pctA}%)</span>
                   </div>
-                  <div style={{ height: '7px', borderRadius: '999px', background: 'var(--color-rose)', overflow: 'hidden' }}>
-                    <div style={{ width: `${pctA}%`, height: '100%', background: 'var(--color-cyan)' }} />
+                  <div style={{ height: '7px', borderRadius: '999px', background: '#FFC857', overflow: 'hidden' }}>
+                    <div style={{ width: `${pctA}%`, height: '100%', background: '#FF6B00' }} />
                   </div>
                 </div>
 
@@ -252,7 +367,7 @@ const Hero = () => {
 
       {/* How It Works */}
       <motion.section variants={itemVariants}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.25rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '1.25rem' }}>
           {[
             {
               icon: PlusCircle,
@@ -281,8 +396,21 @@ const Hero = () => {
                 className="glass-panel"
                 style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
               >
-                <div style={{ color: step.color }}>
-                  <Icon size={24} />
+                <div
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '10px',
+                    background: 'rgba(255, 255, 255, 0.04)',
+                    border: '1px solid var(--color-border)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: step.color,
+                    marginBottom: '0.15rem',
+                  }}
+                >
+                  <Icon size={20} />
                 </div>
                 <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{step.title}</h3>
                 <p className="text-text-muted" style={{ fontSize: '0.9rem', lineHeight: 1.55 }}>

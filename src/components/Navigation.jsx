@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEconomy } from '../context/useEconomy';
@@ -31,8 +31,16 @@ const Navigation = () => {
     logoutUser,
   } = useEconomy();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const navLinks = [
     { path: '/', name: 'Home', icon: Home },
@@ -45,7 +53,7 @@ const Navigation = () => {
   ];
 
   return (
-    <header className="glass-panel nav-header">
+    <header className={`glass-panel nav-header ${isScrolled ? 'scrolled' : ''}`}>
       <div
         className="nav-logo"
         onClick={() => navigate('/')}
@@ -133,7 +141,7 @@ const Navigation = () => {
 
         {isLoggedIn ? (
           <button
-            className="btn btn-ghost"
+            className="btn btn-ghost nav-auth-btn"
             style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem' }}
             onClick={logoutUser}
             title="Log out"
@@ -142,7 +150,7 @@ const Navigation = () => {
           </button>
         ) : (
           <button
-            className="btn btn-primary"
+            className="btn btn-primary nav-auth-btn"
             style={{ padding: '0.48rem 0.9rem', fontSize: '0.8rem' }}
             onClick={() => navigate('/login')}
           >

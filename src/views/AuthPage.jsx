@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
+import LoginIntroOverlay from '../components/LoginIntroOverlay';
 
 const AuthPage = () => {
   const { loginUser, signupUser } = useEconomy();
@@ -28,6 +29,8 @@ const AuthPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showIntro, setShowIntro] = useState(false);
+  const [introPlayer, setIntroPlayer] = useState('Challenger');
 
   const switchMode = (signup) => {
     setIsSignup(signup);
@@ -43,7 +46,9 @@ const AuthPage = () => {
         ? await signupUser({ username, email, password })
         : await loginUser({ email, password });
       if (res?.ok) {
-        navigate('/dashboard');
+        const display = username.trim() || email.split('@')[0] || 'Challenger';
+        setIntroPlayer(display);
+        setShowIntro(true);
       } else if (res?.error) {
         setErrorMsg(res.error);
       }
@@ -71,18 +76,18 @@ const AuthPage = () => {
           width: '100%',
           maxWidth: '920px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
           overflow: 'hidden',
-          border: '1px solid rgba(251, 191, 36, 0.28)',
-          boxShadow: '0 28px 70px -15px rgba(0, 0, 0, 0.9)',
+          border: '1px solid var(--color-border-bright)',
+          boxShadow: '0 24px 60px -15px rgba(0, 0, 0, 0.85)',
         }}
       >
         {/* Left Branding & Features Panel */}
         <div
+          className="modal-card"
           style={{
-            padding: '2.5rem',
             background:
-              'linear-gradient(155deg, rgba(34, 211, 238, 0.08) 0%, rgba(15, 13, 36, 0.95) 55%, rgba(251, 191, 36, 0.08) 100%)',
+              'linear-gradient(155deg, rgba(255, 107, 0, 0.08) 0%, #222836 55%, #181C26 100%)',
             borderRight: '1px solid var(--color-border)',
             display: 'flex',
             flexDirection: 'column',
@@ -149,7 +154,7 @@ const AuthPage = () => {
         </div>
 
         {/* Right Form Panel */}
-        <div style={{ padding: '2.5rem' }}>
+        <div className="modal-card">
           {/* Mode Switcher Tabs */}
           <div
             style={{
@@ -157,7 +162,7 @@ const AuthPage = () => {
               gridTemplateColumns: '1fr 1fr',
               gap: '0.4rem',
               padding: '0.35rem',
-              background: '#090817',
+              background: '#181C26',
               borderRadius: '8px',
               border: '1px solid var(--color-border)',
               marginBottom: '1.75rem',
@@ -348,6 +353,15 @@ const AuthPage = () => {
           </form>
         </div>
       </div>
+
+      <AnimatePresence>
+        {showIntro && (
+          <LoginIntroOverlay
+            playerName={introPlayer}
+            onComplete={() => navigate('/dashboard')}
+          />
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 };

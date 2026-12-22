@@ -62,26 +62,24 @@ const TeamManagement = () => {
     >
       {/* Squad Banner */}
       <div
-        className="glass-panel"
+        className="glass-panel panel-responsive"
         style={{
-          padding: '2rem',
           display: 'flex',
           flexWrap: 'wrap',
-          gap: '1.5rem',
+          gap: '1.25rem',
           justifyContent: 'space-between',
           alignItems: 'center',
           marginBottom: '2rem',
-          border: '1px solid rgba(168, 85, 247, 0.3)',
+          border: '1px solid var(--color-border-bright)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', minWidth: 0, flex: '1 1 240px' }}>
           <div
             style={{
               padding: '1.15rem',
-              background: 'linear-gradient(135deg, rgba(138,43,226,0.22), rgba(0,240,255,0.18))',
-              borderRadius: '18px',
-              border: '2px solid var(--color-purple-bright)',
-              boxShadow: '0 0 24px rgba(138, 43, 226, 0.3)',
+              background: 'rgba(255, 107, 0, 0.14)',
+              borderRadius: '14px',
+              border: '1px solid rgba(255, 107, 0, 0.5)',
             }}
           >
             <Shield size={40} className="text-cyan" />
@@ -126,11 +124,12 @@ const TeamManagement = () => {
 
         <div
           style={{
-            textAlign: 'right',
-            background: 'rgba(9, 11, 18, 0.65)',
-            padding: '1rem 1.75rem',
-            borderRadius: '14px',
-            border: '1px solid rgba(168, 85, 247, 0.35)',
+            textAlign: 'left',
+            background: 'var(--color-bg)',
+            padding: '0.9rem 1.35rem',
+            borderRadius: '12px',
+            border: '1px solid var(--color-border)',
+            flexShrink: 0,
           }}
         >
           <span className="text-text-muted" style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
@@ -163,10 +162,12 @@ const TeamManagement = () => {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 24 }}
               style={{
-                padding: '1.2rem 1.5rem',
+                padding: 'clamp(0.9rem, 2.5vw, 1.2rem) clamp(1rem, 3vw, 1.5rem)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
                 borderBottom: '1px solid var(--color-border)',
                 borderLeft: member.role === 'Captain' ? '4px solid var(--color-cyan)' : '4px solid transparent',
               }}
@@ -191,7 +192,7 @@ const TeamManagement = () => {
                   )}
                 </div>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#fff' }}>{member.name}</div>
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--color-text)' }}>{member.name}</div>
                   <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>{member.role}</div>
                 </div>
               </div>
@@ -204,7 +205,7 @@ const TeamManagement = () => {
                     fontSize: '0.85rem',
                     padding: '0.25rem 0.7rem',
                     borderRadius: '999px',
-                    background: 'rgba(138, 43, 226, 0.14)',
+                    background: 'rgba(255, 200, 87, 0.14)',
                   }}
                 >
                   {member.rank}
@@ -245,7 +246,7 @@ const TeamManagement = () => {
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(4, 6, 12, 0.82)',
+              background: 'rgba(15, 23, 42, 0.55)',
               backdropFilter: 'blur(6px)',
               zIndex: 1100,
               display: 'flex',
@@ -259,8 +260,8 @@ const TeamManagement = () => {
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.92, y: 24 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-panel"
-              style={{ padding: '2rem', width: '100%', maxWidth: '400px', position: 'relative' }}
+              className="glass-panel modal-card"
+              style={{ width: '100%', maxWidth: '400px', position: 'relative' }}
             >
               <button
                 onClick={() => setIsInviting(false)}

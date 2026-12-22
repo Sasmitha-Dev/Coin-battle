@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Navigation from './components/Navigation';
 import BackgroundFX from './components/BackgroundFX';
 import ToastContainer from './components/ToastContainer';
+import Footer from './components/Footer';
 import Hero from './views/Hero';
 import Dashboard from './views/Dashboard';
 import CoinStore from './views/CoinStore';
@@ -50,6 +51,7 @@ function App() {
         <main className="section-container">
           <AnimatedRoutes />
         </main>
+        <Footer />
         <ToastContainer />
       </div>
     </Router>

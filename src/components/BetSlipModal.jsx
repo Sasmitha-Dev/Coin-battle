@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { X, Coins, MessageSquare, Send, Flame, ShieldCheck, Users } from 'lucide-react';
 import { SUPPORTED_GAMES } from '../data/seedData';
 import { useEconomy } from '../context/useEconomy';
+import GameIcon from './GameIcon';
 
 const BetSlipModal = ({ bet, onClose }) => {
   const { coinBalance, placeBet, addBetComment, bets } = useEconomy();
@@ -56,7 +57,7 @@ const BetSlipModal = ({ bet, onClose }) => {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(4, 6, 12, 0.84)',
+        background: 'rgba(15, 23, 42, 0.55)',
         backdropFilter: 'blur(8px)',
         zIndex: 1100,
         display: 'flex',
@@ -71,15 +72,14 @@ const BetSlipModal = ({ bet, onClose }) => {
         exit={{ scale: 0.92, y: 26, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 360, damping: 28 }}
         onClick={(e) => e.stopPropagation()}
-        className="glass-panel"
+        className="glass-panel modal-card"
         style={{
           width: '100%',
           maxWidth: '620px',
           maxHeight: '90vh',
           overflowY: 'auto',
-          padding: '2rem',
           position: 'relative',
-          border: '1px solid rgba(0, 240, 255, 0.35)',
+          border: '1px solid var(--color-border-bright)',
         }}
       >
         <button
@@ -100,19 +100,43 @@ const BetSlipModal = ({ bet, onClose }) => {
           <X size={18} />
         </button>
 
+        {/* Game Banner Picture */}
+        {gameMeta.image && (
+          <div
+            style={{
+              height: '132px',
+              borderRadius: '10px',
+              overflow: 'hidden',
+              marginBottom: '1rem',
+              border: '1px solid var(--color-border)',
+              position: 'relative',
+            }}
+          >
+            <img
+              src={gameMeta.image}
+              alt={gameMeta.name}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          </div>
+        )}
+
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
           <span
             style={{
               fontSize: '0.72rem',
               fontWeight: 700,
-              padding: '0.22rem 0.65rem',
+              padding: '0.24rem 0.65rem',
               borderRadius: '999px',
-              background: `${gameMeta.color}22`,
+              background: `${gameMeta.color}18`,
               color: gameMeta.color,
-              border: `1px solid ${gameMeta.color}55`,
+              border: `1px solid ${gameMeta.color}45`,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.38rem',
             }}
           >
+            <GameIcon gameId={liveBet.game} size={18} />
             {gameMeta.name}
           </span>
           <span className="text-text-muted" style={{ fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
@@ -137,13 +161,13 @@ const BetSlipModal = ({ bet, onClose }) => {
               initial={{ width: '50%' }}
               animate={{ width: `${pctA}%` }}
               transition={{ duration: 0.5, ease: 'easeOut' }}
-              style={{ height: '100%', background: 'linear-gradient(90deg, #00f0ff, #38bdf8)' }}
+              style={{ height: '100%', background: '#FF6B00' }}
             />
           </div>
         </div>
 
         {/* Pick Side */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem', marginBottom: '1.25rem' }}>
+        <div className="grid-2-responsive" style={{ marginBottom: '1.25rem' }}>
           {liveBet.options.map((opt, idx) => {
             const isSelected = selectedOptionId === opt.id;
             const accent = idx === 0 ? 'var(--color-cyan)' : 'var(--color-purple-bright)';

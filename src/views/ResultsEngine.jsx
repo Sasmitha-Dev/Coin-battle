@@ -52,8 +52,8 @@ const ResultsEngine = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
-            className="glass-panel"
-            style={{ padding: '3.5rem 2.5rem', width: '100%', maxWidth: '480px' }}
+            className="glass-panel modal-card"
+            style={{ width: '100%', maxWidth: '480px' }}
           >
             <motion.div
               animate={{ rotate: 360 }}
@@ -71,15 +71,14 @@ const ResultsEngine = () => {
             initial={{ scale: 0.88, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 300, damping: 22 }}
-            className="glass-panel"
+            className="glass-panel modal-card"
             style={{
-              padding: '3rem 2.25rem',
               width: '100%',
               maxWidth: '560px',
               position: 'relative',
               overflow: 'hidden',
               border: `2px solid ${isVictory ? 'var(--color-cyan)' : 'var(--color-rose)'}`,
-              boxShadow: `0 0 60px ${isVictory ? 'rgba(0, 240, 255, 0.22)' : 'rgba(244, 63, 94, 0.16)'}`,
+              boxShadow: `0 0 60px ${isVictory ? 'rgba(56, 189, 248, 0.2)' : 'rgba(244, 63, 94, 0.16)'}`,
             }}
           >
             <motion.div

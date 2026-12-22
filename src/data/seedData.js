@@ -1,11 +1,11 @@
 export const SUPPORTED_GAMES = [
-  { id: 'all', name: 'All Games', short: 'ALL', color: '#00f0ff' },
-  { id: 'valorant', name: 'Valorant', short: 'VAL', color: '#ff4655' },
-  { id: 'cs2', name: 'Counter-Strike 2', short: 'CS2', color: '#f59e0b' },
-  { id: 'lol', name: 'League of Legends', short: 'LoL', color: '#3b82f6' },
-  { id: 'rocket-league', name: 'Rocket League', short: 'RL', color: '#00d2ff' },
-  { id: 'apex', name: 'Apex Legends', short: 'APEX', color: '#ef4444' },
-  { id: 'fortnite', name: 'Fortnite', short: 'FN', color: '#a855f7' },
+  { id: 'all', name: 'All Games', short: 'ALL', color: '#FF6B00', image: '/games/valorant.jpg' },
+  { id: 'valorant', name: 'Valorant', short: 'VAL', color: '#ff4655', image: '/games/valorant.jpg' },
+  { id: 'cs2', name: 'Counter-Strike 2', short: 'CS2', color: '#f59e0b', image: '/games/cs2.jpg' },
+  { id: 'lol', name: 'League of Legends', short: 'LoL', color: '#3b82f6', image: '/games/lol.jpg' },
+  { id: 'rocket-league', name: 'Rocket League', short: 'RL', color: '#00d2ff', image: '/games/rocket-league.jpg' },
+  { id: 'apex', name: 'Apex Legends', short: 'APEX', color: '#ef4444', image: '/games/apex.jpg' },
+  { id: 'fortnite', name: 'Fortnite', short: 'FN', color: '#a855f7', image: '/games/fortnite.jpg' },
 ];
 
 export const INITIAL_BETS = [

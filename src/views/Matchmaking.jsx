@@ -6,6 +6,7 @@ import { useEconomy } from '../context/useEconomy';
 import { SUPPORTED_GAMES } from '../data/seedData';
 import CreateBetModal from '../components/CreateBetModal';
 import BetSlipModal from '../components/BetSlipModal';
+import GameIcon from '../components/GameIcon';
 
 const Matchmaking = () => {
   const { bets } = useEconomy();
@@ -105,9 +106,9 @@ const Matchmaking = () => {
                   padding: '0.45rem 0.9rem',
                   fontSize: '0.82rem',
                   borderRadius: '999px',
-                  background: statusFilter === st.id ? 'rgba(0, 240, 255, 0.16)' : 'rgba(255,255,255,0.03)',
-                  borderColor: statusFilter === st.id ? 'var(--color-cyan)' : 'var(--color-border)',
-                  color: statusFilter === st.id ? 'var(--color-cyan)' : 'var(--color-text-muted)',
+                  background: statusFilter === st.id ? 'rgba(255, 107, 0, 0.16)' : 'var(--color-bg)',
+                  border: `1px solid ${statusFilter === st.id ? 'var(--color-orange)' : 'var(--color-border)'}`,
+                  color: statusFilter === st.id ? '#FF8533' : 'var(--color-text-muted)',
                 }}
               >
                 {st.label}
@@ -129,16 +130,20 @@ const Matchmaking = () => {
                   padding: '0.45rem 0.95rem',
                   borderRadius: '999px',
                   border: `1px solid ${active ? g.color : 'var(--color-border)'}`,
-                  background: active ? `${g.color}20` : 'transparent',
-                  color: active ? '#fff' : 'var(--color-text-muted)',
+                  background: active ? `${g.color}18` : 'transparent',
+                  color: active ? 'var(--color-text)' : 'var(--color-text-muted)',
                   fontFamily: 'var(--font-main)',
                   fontSize: '0.82rem',
                   fontWeight: active ? 600 : 500,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                   transition: 'all 0.2s ease',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
                 }}
               >
+                <GameIcon gameId={g.id} size={18} />
                 {g.name}
               </button>
             );
@@ -158,7 +163,7 @@ const Matchmaking = () => {
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: '1.35rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: '1.35rem' }}>
           <AnimatePresence mode="popLayout">
             {filteredBets.map((bet, index) => {
               const gameMeta = SUPPORTED_GAMES.find((g) => g.id === bet.game) || SUPPORTED_GAMES[0];
@@ -180,13 +185,46 @@ const Matchmaking = () => {
                   className="glass-card-interactive match-card"
                   onClick={() => setActiveBet(bet)}
                   style={{
-                    padding: '1.45rem',
+                    padding: '1.25rem',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '1rem',
+                    gap: '0.95rem',
+                    overflow: 'hidden',
                   }}
                 >
+                  {gameMeta.image && (
+                    <div
+                      style={{
+                        margin: '-1.25rem -1.25rem 0.15rem',
+                        height: '124px',
+                        position: 'relative',
+                        overflow: 'hidden',
+                        borderBottom: '1px solid var(--color-border)',
+                      }}
+                    >
+                      <img
+                        src={gameMeta.image}
+                        alt={gameMeta.name}
+                        loading="lazy"
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          display: 'block',
+                        }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.5) 100%)',
+                          pointerEvents: 'none',
+                        }}
+                      />
+                    </div>
+                  )}
+
                   {/* Top Badges */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -194,13 +232,17 @@ const Matchmaking = () => {
                         style={{
                           fontSize: '0.72rem',
                           fontWeight: 700,
-                          padding: '0.22rem 0.65rem',
+                          padding: '0.24rem 0.65rem',
                           borderRadius: '999px',
-                          background: `${gameMeta.color}22`,
+                          background: `${gameMeta.color}18`,
                           color: gameMeta.color,
-                          border: `1px solid ${gameMeta.color}55`,
+                          border: `1px solid ${gameMeta.color}45`,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.35rem',
                         }}
                       >
+                        <GameIcon gameId={bet.game} size={18} />
                         {gameMeta.short}
                       </span>
                       <span
