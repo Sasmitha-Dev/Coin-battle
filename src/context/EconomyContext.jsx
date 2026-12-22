@@ -1336,10 +1336,26 @@ export const EconomyProvider = ({ children }) => {
     [coinBalance, playerId, pushToast]
   );
 
-  // Organize a new community bet or wager lobby
+  // Organize a new community bet or wager lobby (requires min 100 Cron Coins)
   const createBet = useCallback(
     ({ title, game, type, sideA, sideB, minBet, maxBet, startsAt, description, initialStake, liveUrl = '' }) => {
       if (!requireAuth('organize a bet')) return null;
+      if (profile.role !== 'admin' && coinBalance < 100) {
+        pushToast({
+          type: 'error',
+          title: 'Minimum 100 Cron Coins Required',
+          message: 'You need at least 100 Cron Coins in your wallet to organize a bet.',
+        });
+        return null;
+      }
+      if (Number(minBet) < 100) {
+        pushToast({
+          type: 'error',
+          title: 'Minimum Bet is 100 Cron Coins',
+          message: 'Lower bet limit cannot be less than 100 Cron Coins.',
+        });
+        return null;
+      }
       const seedStake = Number(initialStake) || 0;
       if (seedStake > 0 && coinBalance < seedStake) {
         pushToast({
@@ -1909,6 +1925,56 @@ export const EconomyProvider = ({ children }) => {
     [addCoins, bets, pushToast, sendNotification, userBets]
   );
 
+  // Organizer / Admin: Edit, Postpone, Delete Bet/Match
+  const updateBet = useCallback(
+    (betId, updates) => {
+      setBets((prev) => prev.map((b) => (b.id === betId ? { ...b, ...updates } : b)));
+      if (supabase) {
+        const dbUpdates = {};
+        if (updates.title !== undefined) dbUpdates.title = updates.title;
+        if (updates.startsAt !== undefined) dbUpdates.starts_at = updates.startsAt;
+        if (updates.description !== undefined) dbUpdates.description = updates.description;
+        if (updates.liveUrl !== undefined) dbUpdates.live_url = updates.liveUrl;
+        if (updates.status !== undefined) dbUpdates.status = updates.status;
+        supabase.from('bets').update(dbUpdates).eq('id', betId);
+      }
+      pushToast({ type: 'success', title: 'Match Updated', message: 'Match details saved.' });
+    },
+    [pushToast]
+  );
+
+  const postponeBet = useCallback(
+    (betId, newTime = 'Postponed — New Time TBA') => {
+      const target = bets.find((b) => b.id === betId);
+      if (!target) return;
+      setBets((prev) =>
+        prev.map((b) => (b.id === betId ? { ...b, status: 'postponed', startsAt: newTime } : b))
+      );
+      if (supabase) {
+        supabase.from('bets').update({ status: 'postponed', starts_at: newTime }).eq('id', betId);
+      }
+      sendNotification({
+        title: `Match Postponed: ${target.title}`,
+        message: `Rescheduled to: ${newTime}`,
+        type: 'match',
+      });
+      pushToast({ type: 'warning', title: 'Match Postponed', message: 'All users have been notified.' });
+    },
+    [bets, pushToast, sendNotification]
+  );
+
+  const deleteBet = useCallback(
+    (betId) => {
+      const target = bets.find((b) => b.id === betId);
+      setBets((prev) => prev.filter((b) => b.id !== betId));
+      if (supabase) {
+        supabase.from('bets').delete().eq('id', betId);
+      }
+      pushToast({ type: 'info', title: 'Match Deleted', message: `"${target?.title || 'Match'}" removed.` });
+    },
+    [bets, pushToast]
+  );
+
   // Admin: Organize & Cancel Events (broadcasts global notifications)
   const createEvent = useCallback(
     ({ title, game, description, posterUrl, startsAt, prizePool }) => {
@@ -1969,6 +2035,77 @@ export const EconomyProvider = ({ children }) => {
       pushToast({ type: 'warning', title: 'Event Cancelled', message: 'All users have been notified.' });
     },
     [events, pushToast, sendNotification]
+  );
+
+  // Organizer / Admin: Edit, Postpone, Delete Events + Edit/Delete Notices
+  const updateEvent = useCallback(
+    (eventId, updates) => {
+      setEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, ...updates } : e)));
+      if (supabase) {
+        const dbUpdates = {};
+        if (updates.title !== undefined) dbUpdates.title = updates.title;
+        if (updates.startsAt !== undefined) dbUpdates.starts_at = updates.startsAt;
+        if (updates.description !== undefined) dbUpdates.description = updates.description;
+        if (updates.prizePool !== undefined) dbUpdates.prize_pool = Number(updates.prizePool) || 0;
+        if (updates.status !== undefined) dbUpdates.status = updates.status;
+        supabase.from('events').update(dbUpdates).eq('id', eventId);
+      }
+      pushToast({ type: 'success', title: 'Event Updated', message: 'Event details saved.' });
+    },
+    [pushToast]
+  );
+
+  const postponeEvent = useCallback(
+    (eventId, newTime = 'Postponed — New Date TBA') => {
+      const target = events.find((e) => e.id === eventId);
+      if (!target) return;
+      setEvents((prev) =>
+        prev.map((e) => (e.id === eventId ? { ...e, status: 'postponed', startsAt: newTime } : e))
+      );
+      if (supabase) {
+        supabase.from('events').update({ status: 'postponed', starts_at: newTime }).eq('id', eventId);
+      }
+      sendNotification({
+        title: `Event Postponed: ${target.title}`,
+        message: `New schedule: ${newTime}`,
+        type: 'event',
+      });
+      pushToast({ type: 'warning', title: 'Event Postponed', message: 'All users have been notified.' });
+    },
+    [events, pushToast, sendNotification]
+  );
+
+  const deleteEvent = useCallback(
+    (eventId) => {
+      setEvents((prev) => prev.filter((e) => e.id !== eventId));
+      if (supabase) {
+        supabase.from('events').delete().eq('id', eventId);
+      }
+      pushToast({ type: 'info', title: 'Event Deleted', message: 'Event removed.' });
+    },
+    [pushToast]
+  );
+
+  const updateNotification = useCallback(
+    (notifId, updates) => {
+      setNotifications((prev) => prev.map((n) => (n.id === notifId ? { ...n, ...updates } : n)));
+      if (supabase) {
+        supabase.from('notifications').update(updates).eq('id', notifId);
+      }
+      pushToast({ type: 'success', title: 'Notice Updated', message: 'Notification updated.' });
+    },
+    [pushToast]
+  );
+
+  const deleteNotification = useCallback(
+    (notifId) => {
+      setNotifications((prev) => prev.filter((n) => n.id !== notifId));
+      if (supabase) {
+        supabase.from('notifications').delete().eq('id', notifId);
+      }
+      pushToast({ type: 'info', title: 'Notice Deleted', message: 'Notification removed.' });
+    },
+    [pushToast]
   );
 
   // Admin: Add a new game to the platform and notify all users
@@ -2049,10 +2186,18 @@ export const EconomyProvider = ({ children }) => {
     }
   }, []);
 
-  // Game Rooms: Create Room, Post Posters/Events, React, Comment & Moderate
+  // Game Rooms: Create Room (requires min 100 Cron Coins), Edit/Postpone/Cancel/Delete, Post Posters, React, Comment & Moderate
   const createGameRoom = useCallback(
     ({ name, game, liveUrl, description }) => {
       if (!requireAuth('create a game room')) return null;
+      if (profile.role !== 'admin' && coinBalance < 100) {
+        pushToast({
+          type: 'error',
+          title: 'Minimum 100 Cron Coins Required',
+          message: 'You need at least 100 Cron Coins in your wallet to create a Game Room.',
+        });
+        return null;
+      }
       if (!name.trim()) return null;
       const roomId = `room-${Date.now()}`;
       const newRoom = {
@@ -2060,6 +2205,7 @@ export const EconomyProvider = ({ children }) => {
         name: name.trim(),
         game,
         organizer: profile.name,
+        status: 'active',
         liveUrl: liveUrl?.trim() || '',
         description: description?.trim() || 'Community game room.',
         posts: [],
@@ -2078,7 +2224,63 @@ export const EconomyProvider = ({ children }) => {
       pushToast({ type: 'success', title: 'Game Room Created!', message: `${newRoom.name} is now open.` });
       return newRoom;
     },
-    [profile.name, pushToast]
+    [coinBalance, profile.name, profile.role, pushToast]
+  );
+
+  const updateGameRoom = useCallback(
+    (roomId, updates) => {
+      setGameRooms((prev) => prev.map((r) => (r.id === roomId ? { ...r, ...updates } : r)));
+      if (supabase) {
+        const dbUpdates = {};
+        if (updates.name !== undefined) dbUpdates.name = updates.name;
+        if (updates.liveUrl !== undefined) dbUpdates.live_url = updates.liveUrl;
+        if (updates.description !== undefined) dbUpdates.description = updates.description;
+        supabase.from('game_rooms').update(dbUpdates).eq('id', roomId);
+      }
+      pushToast({ type: 'success', title: 'Room Updated', message: 'Game room details saved.' });
+    },
+    [pushToast]
+  );
+
+  const postponeGameRoom = useCallback(
+    (roomId, note = 'Postponed — New Time TBA') => {
+      const target = gameRooms.find((r) => r.id === roomId);
+      setGameRooms((prev) =>
+        prev.map((r) => (r.id === roomId ? { ...r, status: 'postponed', description: `${note} • ${r.description}` } : r))
+      );
+      sendNotification({
+        title: `Game Room Postponed: ${target?.name || 'Room'}`,
+        message: note,
+        type: 'global',
+      });
+      pushToast({ type: 'warning', title: 'Room Postponed', message: 'Users have been notified.' });
+    },
+    [gameRooms, pushToast, sendNotification]
+  );
+
+  const cancelGameRoom = useCallback(
+    (roomId) => {
+      const target = gameRooms.find((r) => r.id === roomId);
+      setGameRooms((prev) => prev.map((r) => (r.id === roomId ? { ...r, status: 'cancelled' } : r)));
+      sendNotification({
+        title: `Game Room Cancelled: ${target?.name || 'Room'}`,
+        message: 'This game room session has been cancelled by the organizer.',
+        type: 'global',
+      });
+      pushToast({ type: 'warning', title: 'Room Cancelled', message: 'Users have been notified.' });
+    },
+    [gameRooms, pushToast, sendNotification]
+  );
+
+  const deleteGameRoom = useCallback(
+    (roomId) => {
+      setGameRooms((prev) => prev.filter((r) => r.id !== roomId));
+      if (supabase) {
+        supabase.from('game_rooms').delete().eq('id', roomId);
+      }
+      pushToast({ type: 'info', title: 'Game Room Deleted', message: 'Game room removed.' });
+    },
+    [pushToast]
   );
 
   const addRoomPost = useCallback(
@@ -2287,6 +2489,9 @@ export const EconomyProvider = ({ children }) => {
         adminSettleBet,
         adminOrganizeMatch,
         adminCancelBet,
+        updateBet,
+        postponeBet,
+        deleteBet,
         adminAddUser,
         adminRemoveUser,
         adminAdjustCoins,
@@ -2298,13 +2503,22 @@ export const EconomyProvider = ({ children }) => {
         addGame,
         events,
         createEvent,
+        updateEvent,
+        postponeEvent,
         cancelEvent,
+        deleteEvent,
         notifications,
         readNotificationIds,
         sendNotification,
+        updateNotification,
+        deleteNotification,
         markAllNotificationsRead,
         gameRooms,
         createGameRoom,
+        updateGameRoom,
+        postponeGameRoom,
+        cancelGameRoom,
+        deleteGameRoom,
         addRoomPost,
         reactToRoomPost,
         moderateRoomReaction,

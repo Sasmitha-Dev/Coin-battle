@@ -13,6 +13,11 @@ import {
   X,
   Users,
   Calendar,
+  Edit3,
+  Clock,
+  Ban,
+  Check,
+  AlertTriangle,
 } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
 import GameIcon from '../components/GameIcon';
@@ -28,6 +33,10 @@ const GameRooms = () => {
   const {
     gameRooms,
     createGameRoom,
+    updateGameRoom,
+    postponeGameRoom,
+    cancelGameRoom,
+    deleteGameRoom,
     addRoomPost,
     reactToRoomPost,
     moderateRoomReaction,
@@ -35,6 +44,7 @@ const GameRooms = () => {
     moderateRoomComment,
     events,
     games,
+    coinBalance,
     profile,
     requireAuth,
   } = useEconomy();
@@ -42,6 +52,10 @@ const GameRooms = () => {
   const [selectedRoomId, setSelectedRoomId] = useState(gameRooms[0]?.id || null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateRoom, setShowCreateRoom] = useState(false);
+  const [isEditingRoom, setIsEditingRoom] = useState(false);
+  const [editRoomName, setEditRoomName] = useState('');
+  const [editRoomUrl, setEditRoomUrl] = useState('');
+  const [editRoomDesc, setEditRoomDesc] = useState('');
 
   // Create Room Form
   const [roomName, setRoomName] = useState('');
@@ -259,6 +273,61 @@ const GameRooms = () => {
                   </a>
                 )}
               </div>
+
+              {/* Organizer / Admin Room Controls */}
+              {isOrganizerOrAdmin && (
+                <div style={{ marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px solid var(--color-border)' }}>
+                  {isEditingRoom ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                      <input className="cb-input" value={editRoomName} onChange={(e) => setEditRoomName(e.target.value)} placeholder="Room Name" />
+                      <input className="cb-input" type="url" value={editRoomUrl} onChange={(e) => setEditRoomUrl(e.target.value)} placeholder="Live Stream Link" />
+                      <textarea className="cb-textarea" rows={2} value={editRoomDesc} onChange={(e) => setEditRoomDesc(e.target.value)} placeholder="Room Description" />
+                      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                        <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }} onClick={() => setIsEditingRoom(false)}>Cancel</button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}
+                          onClick={() => {
+                            updateGameRoom(activeRoom.id, { name: editRoomName, liveUrl: editRoomUrl, description: editRoomDesc });
+                            setIsEditingRoom(false);
+                          }}
+                        >
+                          <Check size={14} /> Save Room
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span className="text-text-muted" style={{ fontSize: '0.76rem', fontWeight: 700, marginRight: 'auto' }}>
+                        ROOM CONTROLS {activeRoom.status && activeRoom.status !== 'active' ? `(${activeRoom.status.toUpperCase()})` : ''}:
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem' }}
+                        onClick={() => {
+                          setEditRoomName(activeRoom.name);
+                          setEditRoomUrl(activeRoom.liveUrl || '');
+                          setEditRoomDesc(activeRoom.description || '');
+                          setIsEditingRoom(true);
+                        }}
+                      >
+                        <Edit3 size={13} /> Edit
+                      </button>
+                      <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => postponeGameRoom(activeRoom.id)}>
+                        <Clock size={13} /> Postpone
+                      </button>
+                      <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => cancelGameRoom(activeRoom.id)}>
+                        <Ban size={13} /> Cancel
+                      </button>
+                      <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => deleteGameRoom(activeRoom.id)}>
+                        <Trash2 size={13} /> Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Post Poster & Event Details Form (for Organizers/Admins or any room creator) */}
@@ -493,7 +562,24 @@ const GameRooms = () => {
               >
                 <X size={18} />
               </button>
-              <h3 style={{ marginBottom: '1rem' }}>Create Organizer Game Room</h3>
+              <h3 style={{ marginBottom: '0.75rem' }}>Create Organizer Game Room</h3>
+              <div
+                style={{
+                  padding: '0.7rem 0.85rem',
+                  borderRadius: '8px',
+                  marginBottom: '0.9rem',
+                  background: profile.role !== 'admin' && coinBalance < 100 ? 'rgba(251, 59, 127, 0.12)' : 'rgba(251, 191, 36, 0.1)',
+                  border: `1px solid ${profile.role !== 'admin' && coinBalance < 100 ? 'rgba(251, 59, 127, 0.45)' : 'rgba(251, 191, 36, 0.35)'}`,
+                  color: profile.role !== 'admin' && coinBalance < 100 ? 'var(--color-rose)' : 'var(--color-gold)',
+                  fontSize: '0.8rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                }}
+              >
+                <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+                <span>You need at least <strong>100 Cron Coins</strong> in your wallet to create a Game Room.</span>
+              </div>
               <form onSubmit={handleCreateRoom} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <input className="cb-input" placeholder="Room Name" value={roomName} onChange={(e) => setRoomName(e.target.value)} required />
                 <select className="cb-select" value={roomGame} onChange={(e) => setRoomGame(e.target.value)}>
@@ -503,7 +589,9 @@ const GameRooms = () => {
                 </select>
                 <input className="cb-input" type="url" placeholder="Live Stream Link (YouTube, Facebook Live, etc.)" value={roomLiveUrl} onChange={(e) => setRoomLiveUrl(e.target.value)} />
                 <textarea className="cb-textarea" rows={2} placeholder="Room description & rules..." value={roomDesc} onChange={(e) => setRoomDesc(e.target.value)} />
-                <button type="submit" className="btn btn-primary">Launch Game Room</button>
+                <button type="submit" className="btn btn-primary" disabled={profile.role !== 'admin' && coinBalance < 100}>
+                  Launch Game Room
+                </button>
               </form>
             </motion.div>
           </motion.div>

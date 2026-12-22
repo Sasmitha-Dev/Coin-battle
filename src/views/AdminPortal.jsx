@@ -23,6 +23,9 @@ import {
   Send,
   Ban,
   Gamepad2,
+  Edit3,
+  Clock,
+  Check,
 } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
 
@@ -38,6 +41,9 @@ const AdminPortal = () => {
     adminSettleBet,
     adminOrganizeMatch,
     adminCancelBet,
+    updateBet,
+    postponeBet,
+    deleteBet,
     allProfiles,
     adminAddUser,
     adminRemoveUser,
@@ -50,13 +56,19 @@ const AdminPortal = () => {
     addGame,
     events,
     createEvent,
+    updateEvent,
+    postponeEvent,
     cancelEvent,
+    deleteEvent,
     notifications,
     sendNotification,
+    updateNotification,
+    deleteNotification,
     pushToast,
   } = useEconomy();
 
   const [tab, setTab] = useState('payments'); // 'payments' | 'matches' | 'events' | 'games' | 'users' | 'notices'
+  const [editingItem, setEditingItem] = useState(null); // { kind: 'match'|'event'|'notice', id, title, sub, extra }
   const [customCoinInputs, setCustomCoinInputs] = useState({});
   const [newGameName, setNewGameName] = useState('');
   const [newGameShort, setNewGameShort] = useState('');
@@ -671,19 +683,33 @@ const AdminPortal = () => {
                   </div>
 
                   {b.status === 'settled' || b.status === 'cancelled' ? (
-                    <span className="font-mono" style={{ fontWeight: 700, color: b.status === 'settled' ? 'var(--color-emerald)' : 'var(--color-rose)' }}>
-                      {b.status.toUpperCase()}
-                    </span>
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                      <span className="font-mono" style={{ fontWeight: 700, color: b.status === 'settled' ? 'var(--color-emerald)' : 'var(--color-rose)' }}>
+                        {b.status.toUpperCase()}
+                      </span>
+                      <button className="btn btn-ghost" style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => deleteBet(b.id)}>
+                        <Trash2 size={13} /> Delete
+                      </button>
+                    </div>
                   ) : (
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <button className="btn btn-outline" style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem' }} onClick={() => adminSettleBet(b.id, b.options[0].id)}>
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <button className="btn btn-outline" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }} onClick={() => adminSettleBet(b.id, b.options[0].id)}>
                         {b.options[0].label} Won
                       </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem', color: 'var(--color-cyan)' }} onClick={() => adminSettleBet(b.id, b.options[1].id)}>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-cyan)' }} onClick={() => adminSettleBet(b.id, b.options[1].id)}>
                         {b.options[1].label} Won
                       </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem', color: 'var(--color-rose)' }} onClick={() => adminCancelBet(b.id)}>
-                        <Ban size={14} /> Cancel Match
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }} onClick={() => setEditingItem({ kind: 'match', id: b.id, title: b.title, sub: b.startsAt, extra: b.liveUrl || '' })}>
+                        <Edit3 size={13} /> Edit
+                      </button>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => postponeBet(b.id)}>
+                        <Clock size={13} /> Postpone
+                      </button>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => adminCancelBet(b.id)}>
+                        <Ban size={13} /> Cancel
+                      </button>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => deleteBet(b.id)}>
+                        <Trash2 size={13} />
                       </button>
                     </div>
                   )}
@@ -734,11 +760,24 @@ const AdminPortal = () => {
                   </div>
                   <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>{ev.startsAt} • Prize: {ev.prizePool.toLocaleString()} Cron Coins</div>
                   <p className="text-text-muted" style={{ fontSize: '0.84rem' }}>{ev.description}</p>
-                  {ev.status !== 'cancelled' && (
-                    <button className="btn btn-ghost" style={{ marginTop: 'auto', color: 'var(--color-rose)', fontSize: '0.8rem' }} onClick={() => cancelEvent(ev.id)}>
-                      <Ban size={14} /> Cancel Event
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: 'auto' }}>
+                    <button className="btn btn-ghost" style={{ fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => setEditingItem({ kind: 'event', id: ev.id, title: ev.title, sub: ev.startsAt, extra: ev.description })}>
+                      <Edit3 size={13} /> Edit
                     </button>
-                  )}
+                    {ev.status !== 'cancelled' && (
+                      <>
+                        <button className="btn btn-ghost" style={{ color: 'var(--color-gold)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => postponeEvent(ev.id)}>
+                          <Clock size={13} /> Postpone
+                        </button>
+                        <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => cancelEvent(ev.id)}>
+                          <Ban size={13} /> Cancel
+                        </button>
+                      </>
+                    )}
+                    <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => deleteEvent(ev.id)}>
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -955,9 +994,17 @@ const AdminPortal = () => {
                     borderLeft: `3px solid ${n.type === 'private' ? 'var(--color-rose)' : 'var(--color-gold)'}`,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '0.2rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem', marginBottom: '0.2rem', gap: '0.5rem' }}>
                     <strong>{n.title}</strong>
-                    <span className="text-text-muted">{n.targetPlayerName}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <span className="text-text-muted">{n.targetPlayerName}</span>
+                      <button type="button" onClick={() => setEditingItem({ kind: 'notice', id: n.id, title: n.title, sub: n.message, extra: '' })} style={{ background: 'none', border: 'none', color: 'var(--color-gold)', cursor: 'pointer' }} title="Edit Notice">
+                        <Edit3 size={13} />
+                      </button>
+                      <button type="button" onClick={() => deleteNotification(n.id)} style={{ background: 'none', border: 'none', color: 'var(--color-rose)', cursor: 'pointer' }} title="Delete Notice">
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   </div>
                   <div className="text-text-muted" style={{ fontSize: '0.8rem' }}>{n.message}</div>
                 </div>
@@ -966,6 +1013,66 @@ const AdminPortal = () => {
           </div>
         </div>
       )}
+
+      {/* Edit Match / Event / Notice Modal */}
+      <AnimatePresence>
+        {editingItem && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setEditingItem(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(4, 3, 12, 0.85)',
+              backdropFilter: 'blur(8px)',
+              zIndex: 1200,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+            }}
+          >
+            <motion.div
+              initial={{ scale: 0.92 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.92 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-panel modal-card"
+              style={{ width: '100%', maxWidth: '460px', position: 'relative' }}
+            >
+              <button onClick={() => setEditingItem(null)} style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}>
+                <X size={18} />
+              </button>
+              <h3 style={{ marginBottom: '1rem', textTransform: 'capitalize' }}>Edit {editingItem.kind}</h3>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (editingItem.kind === 'match') {
+                    updateBet(editingItem.id, { title: editingItem.title, startsAt: editingItem.sub, liveUrl: editingItem.extra });
+                  } else if (editingItem.kind === 'event') {
+                    updateEvent(editingItem.id, { title: editingItem.title, startsAt: editingItem.sub, description: editingItem.extra });
+                  } else if (editingItem.kind === 'notice') {
+                    updateNotification(editingItem.id, { title: editingItem.title, message: editingItem.sub });
+                  }
+                  setEditingItem(null);
+                }}
+                style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+              >
+                <input className="cb-input" value={editingItem.title} onChange={(e) => setEditingItem((p) => ({ ...p, title: e.target.value }))} placeholder="Title" required />
+                <input className="cb-input" value={editingItem.sub} onChange={(e) => setEditingItem((p) => ({ ...p, sub: e.target.value }))} placeholder={editingItem.kind === 'notice' ? 'Message' : 'Schedule'} required />
+                {editingItem.kind !== 'notice' && (
+                  <input className="cb-input" value={editingItem.extra} onChange={(e) => setEditingItem((p) => ({ ...p, extra: e.target.value }))} placeholder={editingItem.kind === 'match' ? 'Live Stream URL' : 'Description'} />
+                )}
+                <button type="submit" className="btn btn-primary">
+                  <Check size={15} /> Save Changes
+                </button>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Receipt Image Preview Modal */}
       <AnimatePresence>

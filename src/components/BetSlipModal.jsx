@@ -1,16 +1,32 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { X, Coins, MessageSquare, Send, Flame, ShieldCheck, Users, Tv, Eye, EyeOff, Trash2 } from 'lucide-react';
+import { X, Coins, MessageSquare, Send, Flame, ShieldCheck, Users, Tv, Eye, EyeOff, Trash2, Edit3, Clock, Ban, Check } from 'lucide-react';
 import { SUPPORTED_GAMES } from '../data/seedData';
 import { useEconomy } from '../context/useEconomy';
 import GameIcon from './GameIcon';
 
 const BetSlipModal = ({ bet, onClose }) => {
-  const { coinBalance, placeBet, addBetComment, moderateBetComment, bets, profile } = useEconomy();
+  const {
+    coinBalance,
+    placeBet,
+    addBetComment,
+    moderateBetComment,
+    updateBet,
+    postponeBet,
+    adminCancelBet,
+    deleteBet,
+    bets,
+    profile,
+  } = useEconomy();
   // Always read latest version of this bet from context so comments & pools update live
   const liveBet = bets.find((b) => b.id === bet.id) || bet;
   const canModerate = profile.role === 'admin' || liveBet.creator === profile.name;
   const visibleComments = liveBet.comments.filter((c) => canModerate || !c.isHidden);
+
+  const [isEditingBet, setIsEditingBet] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(liveBet.title);
+  const [draftStartsAt, setDraftStartsAt] = useState(liveBet.startsAt);
+  const [draftLiveUrl, setDraftLiveUrl] = useState(liveBet.liveUrl || '');
 
   const [selectedOptionId, setSelectedOptionId] = useState(liveBet.options[0]?.id || 'opt-a');
   const effectiveMin = Math.max(100, liveBet.minBet || 100);
@@ -151,6 +167,57 @@ const BetSlipModal = ({ bet, onClose }) => {
         <p className="text-text-muted" style={{ fontSize: '0.88rem', marginBottom: '0.9rem' }}>
           {liveBet.description}
         </p>
+
+        {/* Organizer / Admin Match Controls (Edit, Postpone, Cancel, Delete) */}
+        {canModerate && (
+          <div style={{ marginBottom: '1rem', padding: '0.75rem', borderRadius: '8px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border)' }}>
+            {isEditingBet ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <input className="cb-input" value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder="Match Title" />
+                <input className="cb-input" value={draftStartsAt} onChange={(e) => setDraftStartsAt(e.target.value)} placeholder="Schedule" />
+                <input className="cb-input" type="url" value={draftLiveUrl} onChange={(e) => setDraftLiveUrl(e.target.value)} placeholder="Live Stream URL" />
+                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                  <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.76rem' }} onClick={() => setIsEditingBet(false)}>Cancel</button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ padding: '0.35rem 0.7rem', fontSize: '0.76rem' }}
+                    onClick={() => {
+                      updateBet(liveBet.id, { title: draftTitle, startsAt: draftStartsAt, liveUrl: draftLiveUrl });
+                      setIsEditingBet(false);
+                    }}
+                  >
+                    <Check size={13} /> Save
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className="text-text-muted" style={{ fontSize: '0.74rem', fontWeight: 700, marginRight: 'auto' }}>HOST CONTROLS:</span>
+                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem' }} onClick={() => setIsEditingBet(true)}>
+                  <Edit3 size={13} /> Edit
+                </button>
+                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-gold)' }} onClick={() => postponeBet(liveBet.id, 'Postponed — New Time TBA')}>
+                  <Clock size={13} /> Postpone
+                </button>
+                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-rose)' }} onClick={() => adminCancelBet(liveBet.id)}>
+                  <Ban size={13} /> Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-rose)' }}
+                  onClick={() => {
+                    deleteBet(liveBet.id);
+                    onClose();
+                  }}
+                >
+                  <Trash2 size={13} /> Delete
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {liveBet.liveUrl && (
           <a

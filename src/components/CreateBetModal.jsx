@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { X, PlusCircle, Swords, Users, Coins } from 'lucide-react';
+import { X, PlusCircle, Swords, Users, Coins, AlertTriangle } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
 import GameIcon from './GameIcon';
 
 const CreateBetModal = ({ onClose }) => {
-  const { createBet, coinBalance, games } = useEconomy();
+  const { createBet, coinBalance, games, profile } = useEconomy();
+  const insufficientForCreate = profile.role !== 'admin' && coinBalance < 100;
   const [title, setTitle] = useState('');
   const [game, setGame] = useState('valorant');
   const [type, setType] = useState('pool');
@@ -290,6 +291,26 @@ const CreateBetModal = ({ onClose }) => {
             />
           </div>
 
+          {/* Minimum 100 Cron Coins Rule Notice */}
+          <div
+            style={{
+              padding: '0.75rem 0.9rem',
+              borderRadius: '8px',
+              background: insufficientForCreate || Number(minBet) < 100 ? 'rgba(251, 59, 127, 0.12)' : 'rgba(251, 191, 36, 0.1)',
+              border: `1px solid ${insufficientForCreate || Number(minBet) < 100 ? 'rgba(251, 59, 127, 0.45)' : 'rgba(251, 191, 36, 0.35)'}`,
+              fontSize: '0.82rem',
+              color: insufficientForCreate || Number(minBet) < 100 ? 'var(--color-rose)' : 'var(--color-gold)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+            }}
+          >
+            <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+            <span>
+              Minimum bet is <strong>100 Cron Coins</strong> (and you must have at least <strong>100 Cron Coins</strong> in your wallet to create a bet).
+            </span>
+          </div>
+
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', gap: '1rem' }}>
             <span className="text-text-muted" style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <Coins size={15} className="text-gold" /> Balance: <strong className="font-mono text-gold">{coinBalance.toLocaleString()}</strong>
@@ -298,7 +319,7 @@ const CreateBetModal = ({ onClose }) => {
               <button type="button" className="btn btn-ghost" onClick={onClose}>
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-primary" disabled={insufficientForCreate || Number(minBet) < 100}>
                 Publish Bet
               </button>
             </div>
