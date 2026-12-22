@@ -72,6 +72,7 @@ export const EconomyProvider = ({ children }) => {
   const [isLoggedIn, setIsLoggedIn] = useState(() => localStorage.getItem('cb_logged_in') === 'true');
 
   const [coinBalance, setCoinBalance] = useState(() => {
+    if (localStorage.getItem('cb_logged_in') !== 'true') return 0;
     const saved = localStorage.getItem('cb_coin_balance');
     return saved !== null ? parseInt(saved, 10) : 0;
   });
@@ -409,6 +410,8 @@ export const EconomyProvider = ({ children }) => {
       } else if (event === 'SIGNED_OUT') {
         setIsLoggedIn(false);
         localStorage.setItem('cb_logged_in', 'false');
+        setCoinBalance(0);
+        localStorage.setItem('cb_coin_balance', '0');
         setProfile((prev) => ({ ...prev, role: 'user', avatarUrl: '' }));
       }
     });
@@ -764,6 +767,8 @@ export const EconomyProvider = ({ children }) => {
     }
     setIsLoggedIn(false);
     localStorage.setItem('cb_logged_in', 'false');
+    setCoinBalance(0);
+    localStorage.setItem('cb_coin_balance', '0');
     setProfile((prev) => ({ ...prev, role: 'user', avatarUrl: '' }));
     pushToast({ type: 'info', title: 'Signed Out', message: 'You have been logged out.' });
   }, [pushToast]);
