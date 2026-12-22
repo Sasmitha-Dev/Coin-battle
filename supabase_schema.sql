@@ -3,10 +3,13 @@
 -- Run this entire script in your Supabase Dashboard -> SQL Editor.
 -- ============================================================================
 
--- 1. Player Profiles & Wallets
+-- 1. Player Profiles & Wallets (supports user & admin roles)
 CREATE TABLE IF NOT EXISTS public.profiles (
   id TEXT PRIMARY KEY,
+  email TEXT,
   name TEXT NOT NULL DEFAULT 'Player_One',
+  role TEXT NOT NULL DEFAULT 'user', -- 'user' | 'admin'
+  banned BOOLEAN NOT NULL DEFAULT false,
   tier TEXT NOT NULL DEFAULT 'Pro Tier',
   bio TEXT NOT NULL DEFAULT 'Competitive tactician & community bettor.',
   favorite_game TEXT NOT NULL DEFAULT 'valorant',
@@ -15,7 +18,28 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 2. Community Bets & Wager Lobbies
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT false;
+
+-- 2. Bank Transfer Coin Purchase Requests (Manual Verification Queue)
+CREATE TABLE IF NOT EXISTS public.payment_requests (
+  id TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL,
+  player_name TEXT NOT NULL,
+  package_name TEXT NOT NULL,
+  coin_amount INTEGER NOT NULL,
+  price_label TEXT NOT NULL,
+  reference_code TEXT NOT NULL,
+  sender_bank TEXT NOT NULL DEFAULT '',
+  receipt_name TEXT NOT NULL DEFAULT '',
+  receipt_data TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'waiting for payment verification', -- 'waiting for payment verification' | 'verified' | 'rejected'
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 3. Community Bets & Wager Lobbies
 CREATE TABLE IF NOT EXISTS public.bets (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
@@ -36,10 +60,13 @@ CREATE TABLE IF NOT EXISTS public.bets (
   opt_b_label TEXT NOT NULL,
   opt_b_pool INTEGER NOT NULL DEFAULT 0,
   opt_b_backers INTEGER NOT NULL DEFAULT 0,
+  winner_option_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 3. Per-Bet Community Comments
+ALTER TABLE public.bets ADD COLUMN IF NOT EXISTS winner_option_id TEXT;
+
+-- 4. Per-Bet Community Comments
 CREATE TABLE IF NOT EXISTS public.bet_comments (
   id TEXT PRIMARY KEY,
   bet_id TEXT NOT NULL REFERENCES public.bets(id) ON DELETE CASCADE,
@@ -48,7 +75,7 @@ CREATE TABLE IF NOT EXISTS public.bet_comments (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 4. User Placed Bets
+-- 5. User Placed Bets
 CREATE TABLE IF NOT EXISTS public.user_bets (
   id TEXT PRIMARY KEY,
   player_id TEXT NOT NULL DEFAULT 'player-one',
@@ -63,7 +90,7 @@ CREATE TABLE IF NOT EXISTS public.user_bets (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 5. Coin Economy Ledger / Transactions
+-- 6. Coin Economy Ledger / Transactions
 CREATE TABLE IF NOT EXISTS public.transactions (
   id TEXT PRIMARY KEY,
   player_id TEXT NOT NULL DEFAULT 'player-one',
@@ -73,7 +100,7 @@ CREATE TABLE IF NOT EXISTS public.transactions (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 6. Community Lounge Feed Posts
+-- 7. Community Lounge Feed Posts
 CREATE TABLE IF NOT EXISTS public.community_posts (
   id TEXT PRIMARY KEY,
   author TEXT NOT NULL,
@@ -89,22 +116,21 @@ CREATE TABLE IF NOT EXISTS public.community_posts (
 -- Enable Row Level Security (RLS)
 -- ============================================================================
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payment_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bet_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_bets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.community_posts ENABLE ROW LEVEL SECURITY;
 
--- Note: These policies allow public/anon read & write so Coin Battle works
--- immediately without a login wall. When you add Supabase Auth later,
--- replace `USING (true)` / `WITH CHECK (true)` on user-owned rows with `auth.uid()`.
-
--- Profiles policies
 DROP POLICY IF EXISTS "Public profiles access" ON public.profiles;
 CREATE POLICY "Public profiles access" ON public.profiles
   FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
--- Bets policies
+DROP POLICY IF EXISTS "Public payment_requests access" ON public.payment_requests;
+CREATE POLICY "Public payment_requests access" ON public.payment_requests
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
 DROP POLICY IF EXISTS "Public bets read" ON public.bets;
 CREATE POLICY "Public bets read" ON public.bets
   FOR SELECT TO anon, authenticated USING (true);
@@ -117,28 +143,24 @@ DROP POLICY IF EXISTS "Public bets update" ON public.bets;
 CREATE POLICY "Public bets update" ON public.bets
   FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
 
--- Bet comments policies
 DROP POLICY IF EXISTS "Public bet_comments access" ON public.bet_comments;
 CREATE POLICY "Public bet_comments access" ON public.bet_comments
   FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
--- User bets policies
 DROP POLICY IF EXISTS "Public user_bets access" ON public.user_bets;
 CREATE POLICY "Public user_bets access" ON public.user_bets
   FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
--- Transactions policies
 DROP POLICY IF EXISTS "Public transactions access" ON public.transactions;
 CREATE POLICY "Public transactions access" ON public.transactions
   FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
--- Community posts policies
 DROP POLICY IF EXISTS "Public community_posts access" ON public.community_posts;
 CREATE POLICY "Public community_posts access" ON public.community_posts
   FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 -- ============================================================================
--- Seed Initial Community Data (Idempotent)
+-- Seed Initial Data (Idempotent)
 -- ============================================================================
 INSERT INTO public.bets (id, title, game, type, status, creator, starts_at, description, min_bet, max_bet, participants, opt_a_label, opt_a_pool, opt_a_backers, opt_b_label, opt_b_pool, opt_b_backers)
 VALUES

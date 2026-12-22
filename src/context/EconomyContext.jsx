@@ -47,6 +47,7 @@ const mapBetRow = (row, comments = []) => ({
   minBet: row.min_bet,
   maxBet: row.max_bet,
   participants: row.participants,
+  winnerOptionId: row.winner_option_id || null,
   options: [
     { id: row.opt_a_id || 'opt-a', label: row.opt_a_label, pool: row.opt_a_pool, backers: row.opt_a_backers },
     { id: row.opt_b_id || 'opt-b', label: row.opt_b_label, pool: row.opt_b_pool, backers: row.opt_b_backers },
@@ -62,7 +63,8 @@ const mapBetRow = (row, comments = []) => ({
 });
 
 export const EconomyProvider = ({ children }) => {
-  const [playerId] = useState(getPlayerId);
+  const [playerId, setPlayerId] = useState(getPlayerId);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => localStorage.getItem('cb_logged_in') === 'true');
 
   const [coinBalance, setCoinBalance] = useState(() => {
     const saved = localStorage.getItem('cb_coin_balance') || localStorage.getItem('ag_coin_balance');
@@ -74,10 +76,40 @@ export const EconomyProvider = ({ children }) => {
   const [profile, setProfile] = useState(() =>
     loadStorage('cb_profile', {
       name: 'Player_One',
+      email: '',
+      role: 'user', // 'user' | 'admin'
+      banned: false,
       tier: 'Pro Tier',
       bio: 'Competitive tactician & community bettor.',
       favoriteGame: 'valorant',
     })
+  );
+
+  const [allProfiles, setAllProfiles] = useState(() =>
+    loadStorage('cb_all_profiles', [
+      { id: 'player-one', name: 'Player_One', email: 'player@coinbattle.gg', role: 'user', banned: false, coin_balance: 1250 },
+      { id: 'admin-demo', name: 'ArenaAdmin', email: 'admin@coinbattle.gg', role: 'admin', banned: false, coin_balance: 99999 },
+    ])
+  );
+
+  const [paymentRequests, setPaymentRequests] = useState(() =>
+    loadStorage('cb_payment_requests', [
+      {
+        id: 'pay-demo-1',
+        playerId: 'player-one',
+        playerName: 'Player_One',
+        packageName: 'Pro Vault',
+        coinAmount: 1000,
+        priceLabel: '$6.99',
+        referenceCode: 'CB-8492',
+        senderBank: 'Commercial Bank',
+        receiptName: 'receipt_8492.png',
+        receiptData: '',
+        note: 'Transferred via online banking',
+        status: 'waiting for payment verification',
+        createdAt: '12m ago',
+      },
+    ])
   );
 
   const [bets, setBets] = useState(() => loadStorage('cb_bets', INITIAL_BETS));
@@ -101,17 +133,30 @@ export const EconomyProvider = ({ children }) => {
 
     const hydrateFromSupabase = async () => {
       try {
-        // 1. Profile & balance
+        // Check active Supabase auth session
+        const { data: authData } = await supabase.auth.getUser();
+        const activeId = authData?.user?.id || playerId;
+        if (authData?.user && !cancelled) {
+          setPlayerId(authData.user.id);
+          localStorage.setItem('cb_player_id', authData.user.id);
+          setIsLoggedIn(true);
+          localStorage.setItem('cb_logged_in', 'true');
+        }
+
+        // 1. Current Profile
         const { data: profileRow, error: profileErr } = await supabase
           .from('profiles')
           .select('*')
-          .eq('id', playerId)
+          .eq('id', activeId)
           .maybeSingle();
 
         if (!profileErr && !cancelled) {
           if (profileRow) {
             setProfile({
               name: profileRow.name,
+              email: profileRow.email || '',
+              role: profileRow.role || 'user',
+              banned: Boolean(profileRow.banned),
               tier: profileRow.tier,
               bio: profileRow.bio,
               favoriteGame: profileRow.favorite_game || 'valorant',
@@ -122,8 +167,11 @@ export const EconomyProvider = ({ children }) => {
             }
           } else {
             await supabase.from('profiles').upsert({
-              id: playerId,
+              id: activeId,
               name: profile.name,
+              email: profile.email || '',
+              role: profile.role || 'user',
+              banned: false,
               tier: profile.tier,
               bio: profile.bio,
               favorite_game: profile.favoriteGame || 'valorant',
@@ -133,7 +181,41 @@ export const EconomyProvider = ({ children }) => {
           }
         }
 
-        // 2. Bets & Comments
+        // 2. All Profiles (for Admin Portal)
+        const { data: allProfRows } = await supabase
+          .from('profiles')
+          .select('*')
+          .order('coin_balance', { ascending: false });
+        if (allProfRows && allProfRows.length > 0 && !cancelled) {
+          setAllProfiles(allProfRows);
+        }
+
+        // 3. Payment Requests (for Store & Admin Portal)
+        const { data: payRows } = await supabase
+          .from('payment_requests')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (payRows && !cancelled) {
+          setPaymentRequests(
+            payRows.map((r) => ({
+              id: r.id,
+              playerId: r.player_id,
+              playerName: r.player_name,
+              packageName: r.package_name,
+              coinAmount: r.coin_amount,
+              priceLabel: r.price_label,
+              referenceCode: r.reference_code,
+              senderBank: r.sender_bank,
+              receiptName: r.receipt_name,
+              receiptData: r.receipt_data,
+              note: r.note,
+              status: r.status,
+              createdAt: formatRelativeTime(r.created_at),
+            }))
+          );
+        }
+
+        // 4. Bets & Comments
         const [{ data: betRows, error: betsErr }, { data: commentRows }] = await Promise.all([
           supabase.from('bets').select('*').order('created_at', { ascending: false }),
           supabase.from('bet_comments').select('*').order('created_at', { ascending: false }),
@@ -143,11 +225,11 @@ export const EconomyProvider = ({ children }) => {
           setBets(betRows.map((r) => mapBetRow(r, commentRows || [])));
         }
 
-        // 3. User Bets
+        // 5. User Bets
         const { data: ubRows, error: ubErr } = await supabase
           .from('user_bets')
           .select('*')
-          .eq('player_id', playerId)
+          .eq('player_id', activeId)
           .order('created_at', { ascending: false });
 
         if (!ubErr && ubRows && ubRows.length > 0 && !cancelled) {
@@ -167,11 +249,11 @@ export const EconomyProvider = ({ children }) => {
           );
         }
 
-        // 4. Transactions
+        // 6. Transactions
         const { data: txRows, error: txErr } = await supabase
           .from('transactions')
           .select('*')
-          .eq('player_id', playerId)
+          .eq('player_id', activeId)
           .order('created_at', { ascending: false })
           .limit(30);
 
@@ -187,7 +269,7 @@ export const EconomyProvider = ({ children }) => {
           );
         }
 
-        // 5. Community Posts
+        // 7. Community Posts
         const { data: postRows, error: postErr } = await supabase
           .from('community_posts')
           .select('*')
@@ -218,7 +300,7 @@ export const EconomyProvider = ({ children }) => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerId]);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('cb_coin_balance', coinBalance.toString());
@@ -227,6 +309,14 @@ export const EconomyProvider = ({ children }) => {
   useEffect(() => {
     localStorage.setItem('cb_profile', JSON.stringify(profile));
   }, [profile]);
+
+  useEffect(() => {
+    localStorage.setItem('cb_all_profiles', JSON.stringify(allProfiles));
+  }, [allProfiles]);
+
+  useEffect(() => {
+    localStorage.setItem('cb_payment_requests', JSON.stringify(paymentRequests));
+  }, [paymentRequests]);
 
   useEffect(() => {
     localStorage.setItem('cb_bets', JSON.stringify(bets));
@@ -244,6 +334,18 @@ export const EconomyProvider = ({ children }) => {
     localStorage.setItem('cb_community_feed', JSON.stringify(communityFeed));
   }, [communityFeed]);
 
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback((toast) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, type: 'info', ...toast }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
+  }, []);
+
   const syncBalanceToSupabase = useCallback(
     (nextBalance, extra = {}) => {
       if (!supabase) return;
@@ -252,6 +354,9 @@ export const EconomyProvider = ({ children }) => {
         .upsert({
           id: playerId,
           name: profile.name,
+          email: profile.email || '',
+          role: profile.role || 'user',
+          banned: Boolean(profile.banned),
           tier: profile.tier,
           bio: profile.bio,
           favorite_game: profile.favoriteGame || 'valorant',
@@ -266,38 +371,28 @@ export const EconomyProvider = ({ children }) => {
     [playerId, profile]
   );
 
-  const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const pushToast = useCallback((toast) => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-3), { id, type: 'info', ...toast }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
-  }, []);
-
   const recordTransaction = useCallback(
-    (type, label, amount) => {
+    (type, label, amount, targetPlayerId = playerId) => {
       const txId = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-      setTransactions((prev) => [
-        {
-          id: txId,
-          type,
-          label,
-          amount,
-          time: 'Just now',
-        },
-        ...prev.slice(0, 29),
-      ]);
+      if (targetPlayerId === playerId) {
+        setTransactions((prev) => [
+          {
+            id: txId,
+            type,
+            label,
+            amount,
+            time: 'Just now',
+          },
+          ...prev.slice(0, 29),
+        ]);
+      }
 
       if (supabase) {
         supabase
           .from('transactions')
           .insert({
             id: txId,
-            player_id: playerId,
+            player_id: targetPlayerId,
             type,
             label,
             amount,
@@ -313,6 +408,121 @@ export const EconomyProvider = ({ children }) => {
   const triggerDelta = useCallback((amount) => {
     setLastDelta({ amount, key: Date.now() });
   }, []);
+
+  // Auth Actions (Supabase Auth + local fallback)
+  const loginUser = useCallback(
+    async ({ email, password }) => {
+      const cleanEmail = email.trim().toLowerCase();
+      const isAdminEmail = cleanEmail === 'admin@coinbattle.gg';
+
+      if (supabase) {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+        if (!error && data?.user) {
+          setPlayerId(data.user.id);
+          localStorage.setItem('cb_player_id', data.user.id);
+          const { data: prof } = await supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
+          const role = prof?.role || (isAdminEmail ? 'admin' : 'user');
+          setProfile({
+            name: prof?.name || cleanEmail.split('@')[0],
+            email: cleanEmail,
+            role,
+            banned: Boolean(prof?.banned),
+            tier: prof?.tier || (role === 'admin' ? 'Arena Admin' : 'Pro Tier'),
+            bio: prof?.bio || 'Competitive tactician & community bettor.',
+            favoriteGame: prof?.favorite_game || 'valorant',
+          });
+          if (typeof prof?.coin_balance === 'number') {
+            setCoinBalance(prof.coin_balance);
+          }
+          setIsLoggedIn(true);
+          localStorage.setItem('cb_logged_in', 'true');
+          pushToast({ type: 'success', title: 'Welcome Back!', message: `Signed in as ${prof?.name || cleanEmail}` });
+          return { ok: true };
+        }
+      }
+
+      // Local / Demo login fallback so user can always sign in cleanly
+      const nextRole = isAdminEmail ? 'admin' : 'user';
+      const nextName = isAdminEmail ? 'ArenaAdmin' : cleanEmail.split('@')[0] || 'Player_One';
+      const nextId = isAdminEmail ? 'admin-demo' : playerId;
+      setPlayerId(nextId);
+      localStorage.setItem('cb_player_id', nextId);
+      setProfile((prev) => ({
+        ...prev,
+        name: nextName,
+        email: cleanEmail,
+        role: nextRole,
+        tier: nextRole === 'admin' ? 'Arena Admin' : prev.tier,
+      }));
+      setIsLoggedIn(true);
+      localStorage.setItem('cb_logged_in', 'true');
+      pushToast({
+        type: 'success',
+        title: nextRole === 'admin' ? 'Admin Mode Active' : 'Signed In',
+        message: `Logged in as ${nextName}`,
+      });
+      return { ok: true };
+    },
+    [playerId, pushToast]
+  );
+
+  const signupUser = useCallback(
+    async ({ username, email, password, asAdmin = false }) => {
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanName = username.trim() || cleanEmail.split('@')[0];
+      const role = asAdmin || cleanEmail === 'admin@coinbattle.gg' ? 'admin' : 'user';
+
+      if (supabase) {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: { data: { username: cleanName } },
+        });
+        if (!error && data?.user) {
+          const uid = data.user.id;
+          setPlayerId(uid);
+          localStorage.setItem('cb_player_id', uid);
+          await supabase.from('profiles').upsert({
+            id: uid,
+            email: cleanEmail,
+            name: cleanName,
+            role,
+            banned: false,
+            tier: role === 'admin' ? 'Arena Admin' : 'Contender',
+            bio: 'Competitive tactician & community bettor.',
+            coin_balance: 1250,
+          });
+        }
+      }
+
+      setProfile((prev) => ({
+        ...prev,
+        name: cleanName,
+        email: cleanEmail,
+        role,
+        tier: role === 'admin' ? 'Arena Admin' : 'Contender',
+      }));
+      setIsLoggedIn(true);
+      localStorage.setItem('cb_logged_in', 'true');
+      pushToast({
+        type: 'success',
+        title: 'Account Created!',
+        message: `Welcome to Coin Battle, ${cleanName}.`,
+      });
+      return { ok: true };
+    },
+    [pushToast]
+  );
+
+  const logoutUser = useCallback(async () => {
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
+    setIsLoggedIn(false);
+    localStorage.setItem('cb_logged_in', 'false');
+    setProfile((prev) => ({ ...prev, role: 'user' }));
+    pushToast({ type: 'info', title: 'Signed Out', message: 'You have been logged out.' });
+  }, [pushToast]);
 
   const addCoins = useCallback(
     (amount, label = 'Coin Deposit', type = 'deposit') => {
@@ -348,6 +558,203 @@ export const EconomyProvider = ({ children }) => {
       return success;
     },
     [recordTransaction, syncBalanceToSupabase, triggerDelta]
+  );
+
+  // Bank Transfer Coin Purchase Request -> Status: "waiting for payment verification"
+  const submitPaymentRequest = useCallback(
+    ({ packageName, coinAmount, priceLabel, referenceCode, senderBank, receiptName, receiptData, note }) => {
+      const reqId = `pay-${Date.now()}`;
+      const newReq = {
+        id: reqId,
+        playerId,
+        playerName: profile.name,
+        packageName,
+        coinAmount,
+        priceLabel,
+        referenceCode,
+        senderBank: senderBank.trim(),
+        receiptName,
+        receiptData,
+        note: note?.trim() || '',
+        status: 'waiting for payment verification',
+        createdAt: 'Just now',
+      };
+
+      setPaymentRequests((prev) => [newReq, ...prev]);
+
+      if (supabase) {
+        supabase
+          .from('payment_requests')
+          .insert({
+            id: reqId,
+            player_id: playerId,
+            player_name: profile.name,
+            package_name: packageName,
+            coin_amount: coinAmount,
+            price_label: priceLabel,
+            reference_code: referenceCode,
+            sender_bank: senderBank.trim(),
+            receipt_name: receiptName,
+            receipt_data: receiptData || '',
+            note: note?.trim() || '',
+            status: 'waiting for payment verification',
+          })
+          .then(({ error }) => {
+            if (error) console.warn('Supabase payment_requests insert error:', error.message);
+          });
+      }
+
+      pushToast({
+        type: 'info',
+        title: 'Receipt Submitted',
+        message: 'Status: Waiting for payment verification by an Admin.',
+      });
+      return newReq;
+    },
+    [playerId, profile.name, pushToast]
+  );
+
+  // Admin verifies or rejects a bank transfer receipt
+  const verifyPaymentRequest = useCallback(
+    (requestId, approved) => {
+      const target = paymentRequests.find((r) => r.id === requestId);
+      if (!target || target.status !== 'waiting for payment verification') return;
+
+      const nextStatus = approved ? 'verified' : 'rejected';
+      setPaymentRequests((prev) =>
+        prev.map((r) => (r.id === requestId ? { ...r, status: nextStatus } : r))
+      );
+
+      if (supabase) {
+        supabase
+          .from('payment_requests')
+          .update({ status: nextStatus })
+          .eq('id', requestId)
+          .then(({ error }) => {
+            if (error) console.warn('Supabase payment verify error:', error.message);
+          });
+      }
+
+      if (approved) {
+        // Credit coins to target player
+        if (target.playerId === playerId) {
+          addCoins(target.coinAmount, `Bank Deposit Verified (${target.referenceCode})`, 'deposit');
+        } else {
+          setAllProfiles((prev) =>
+            prev.map((p) =>
+              p.id === target.playerId ? { ...p, coin_balance: (p.coin_balance || 0) + target.coinAmount } : p
+            )
+          );
+          recordTransaction('deposit', `Bank Deposit Verified (${target.referenceCode})`, target.coinAmount, target.playerId);
+          if (supabase) {
+            supabase
+              .from('profiles')
+              .select('coin_balance')
+              .eq('id', target.playerId)
+              .maybeSingle()
+              .then(({ data }) => {
+                if (data) {
+                  supabase
+                    .from('profiles')
+                    .update({ coin_balance: data.coin_balance + target.coinAmount })
+                    .eq('id', target.playerId);
+                }
+              });
+          }
+        }
+        pushToast({
+          type: 'success',
+          title: 'Payment Verified!',
+          message: `Credited +${target.coinAmount.toLocaleString()} coins to ${target.playerName}.`,
+        });
+      } else {
+        pushToast({
+          type: 'warning',
+          title: 'Payment Rejected',
+          message: `Request ${target.referenceCode} marked as rejected.`,
+        });
+      }
+    },
+    [addCoins, paymentRequests, playerId, pushToast, recordTransaction]
+  );
+
+  // Admin: settle a match in the Arena
+  const adminSettleBet = useCallback(
+    (betId, winningOptionId) => {
+      const targetBet = bets.find((b) => b.id === betId);
+      if (!targetBet) return;
+
+      setBets((prev) =>
+        prev.map((b) => (b.id === betId ? { ...b, status: 'settled', winnerOptionId: winningOptionId } : b))
+      );
+
+      if (supabase) {
+        supabase
+          .from('bets')
+          .update({ status: 'settled', winner_option_id: winningOptionId })
+          .eq('id', betId)
+          .then(({ error }) => {
+            if (error) console.warn('Supabase adminSettleBet error:', error.message);
+          });
+      }
+
+      // Auto-settle any active userBets on this match
+      userBets.forEach((ub) => {
+        if (ub.betId === betId && ub.status === 'active') {
+          const didWin = ub.optionId === winningOptionId;
+          setUserBets((prev) =>
+            prev.map((item) => (item.id === ub.id ? { ...item, status: didWin ? 'won' : 'lost' } : item))
+          );
+          if (didWin) {
+            addCoins(ub.potentialPayout, `Won bet: ${ub.optionLabel} (${ub.title})`, 'bet_won');
+          }
+        }
+      });
+
+      const winLabel = targetBet.options.find((o) => o.id === winningOptionId)?.label || 'Void';
+      pushToast({
+        type: 'success',
+        title: 'Match Settled',
+        message: `"${targetBet.title}" settled — Winner: ${winLabel}.`,
+      });
+    },
+    [addCoins, bets, pushToast, userBets]
+  );
+
+  // Admin: adjust player coins or ban status
+  const adminAdjustCoins = useCallback(
+    (targetId, delta) => {
+      setAllProfiles((prev) =>
+        prev.map((p) => (p.id === targetId ? { ...p, coin_balance: Math.max(0, (p.coin_balance || 0) + delta) } : p))
+      );
+      if (targetId === playerId) {
+        addCoins(delta, 'Admin Adjustment', 'bonus');
+      }
+      if (supabase) {
+        const target = allProfiles.find((p) => p.id === targetId);
+        const nextBal = Math.max(0, (target?.coin_balance || 0) + delta);
+        supabase.from('profiles').update({ coin_balance: nextBal }).eq('id', targetId);
+      }
+      pushToast({ type: 'success', title: 'Coins Updated', message: `Adjusted balance by +${delta} coins.` });
+    },
+    [addCoins, allProfiles, playerId, pushToast]
+  );
+
+  const adminToggleBan = useCallback(
+    (targetId) => {
+      setAllProfiles((prev) =>
+        prev.map((p) => {
+          if (p.id !== targetId) return p;
+          const nextBanned = !p.banned;
+          if (supabase) {
+            supabase.from('profiles').update({ banned: nextBanned }).eq('id', targetId);
+          }
+          return { ...p, banned: nextBanned };
+        })
+      );
+      pushToast({ type: 'info', title: 'Player Status Updated', message: 'Ban status toggled.' });
+    },
+    [pushToast]
   );
 
   const claimDailyBonus = useCallback(() => {
@@ -388,6 +795,9 @@ export const EconomyProvider = ({ children }) => {
             .upsert({
               id: playerId,
               name: next.name,
+              email: next.email || '',
+              role: next.role || 'user',
+              banned: Boolean(next.banned),
               tier: next.tier,
               bio: next.bio,
               favorite_game: next.favoriteGame || 'valorant',
@@ -693,7 +1103,6 @@ export const EconomyProvider = ({ children }) => {
     [bets, coinBalance, playerId, pushToast, recordTransaction, syncBalanceToSupabase, triggerDelta]
   );
 
-  // Settle an active bet
   const resolveUserBet = useCallback(
     (userBetId, didWin) => {
       const target = userBets.find((ub) => ub.id === userBetId);
@@ -844,14 +1253,26 @@ export const EconomyProvider = ({ children }) => {
   return (
     <EconomyContext.Provider
       value={{
+        playerId,
+        isLoggedIn,
+        loginUser,
+        signupUser,
+        logoutUser,
         coinBalance,
         lastDelta,
         profile,
+        allProfiles,
         updateProfile,
         addCoins,
         deductCoins,
         claimDailyBonus,
         canClaimDaily,
+        paymentRequests,
+        submitPaymentRequest,
+        verifyPaymentRequest,
+        adminSettleBet,
+        adminAdjustCoins,
+        adminToggleBan,
         bets,
         createBet,
         placeBet,

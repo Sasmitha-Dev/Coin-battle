@@ -14,11 +14,22 @@ import {
   Users,
   MessageSquare,
   Gift,
+  Shield,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import './Navigation.css';
 
 const Navigation = () => {
-  const { coinBalance, lastDelta, claimDailyBonus, canClaimDaily } = useEconomy();
+  const {
+    coinBalance,
+    lastDelta,
+    claimDailyBonus,
+    canClaimDaily,
+    profile,
+    isLoggedIn,
+    logoutUser,
+  } = useEconomy();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -30,6 +41,7 @@ const Navigation = () => {
     { path: '/dashboard', name: 'Dashboard', icon: LayoutDashboard },
     { path: '/team', name: 'Squads', icon: Users },
     { path: '/store', name: 'Store', icon: ShoppingCart },
+    ...(profile.role === 'admin' ? [{ path: '/admin', name: 'Admin', icon: Shield }] : []),
   ];
 
   return (
@@ -43,10 +55,10 @@ const Navigation = () => {
         onKeyDown={(e) => e.key === 'Enter' && navigate('/')}
       >
         <div className="logo-icon-wrap">
-          <Coins className="text-cyan" size={24} />
+          <Coins className="text-gold" size={22} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
-          <span className="text-gradient logo-text">COIN BATTLE</span>
+          <span className="logo-text">COIN BATTLE</span>
           <span className="logo-sub">ARENA & COMMUNITY</span>
         </div>
       </div>
@@ -68,7 +80,7 @@ const Navigation = () => {
                   transition={{ type: 'spring', stiffness: 450, damping: 32 }}
                 />
               )}
-              <Icon size={17} style={{ position: 'relative', zIndex: 1 }} />
+              <Icon size={16} style={{ position: 'relative', zIndex: 1 }} />
               <span className="nav-link-text" style={{ position: 'relative', zIndex: 1 }}>
                 {link.name}
               </span>
@@ -119,6 +131,26 @@ const Navigation = () => {
           </AnimatePresence>
         </div>
 
+        {isLoggedIn ? (
+          <button
+            className="btn btn-ghost"
+            style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem' }}
+            onClick={logoutUser}
+            title="Log out"
+          >
+            <LogOut size={15} />
+          </button>
+        ) : (
+          <button
+            className="btn btn-primary"
+            style={{ padding: '0.48rem 0.9rem', fontSize: '0.8rem' }}
+            onClick={() => navigate('/login')}
+          >
+            <LogIn size={15} />
+            <span className="daily-btn-text">Login</span>
+          </button>
+        )}
+
         <button
           className="mobile-toggle"
           onClick={() => setIsMenuOpen((v) => !v)}
@@ -151,6 +183,14 @@ const Navigation = () => {
                 </NavLink>
               );
             })}
+            <NavLink
+              to="/login"
+              className="nav-mobile-link"
+              onClick={() => setIsMenuOpen(false)}
+            >
+              <LogIn size={18} />
+              <span>{isLoggedIn ? 'Switch Account' : 'Login / Sign Up'}</span>
+            </NavLink>
           </motion.nav>
         )}
       </AnimatePresence>

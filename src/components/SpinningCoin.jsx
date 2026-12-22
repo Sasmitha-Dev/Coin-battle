@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-const Z_LAYERS = [-9, -6, -3, 0, 3, 6, 9];
+const RIM_LAYERS = Array.from({ length: 13 }, (_, idx) => (idx - 6) * 2);
 
 const SpinningCoin = () => {
   const [fast, setFast] = useState(false);
@@ -12,21 +12,37 @@ const SpinningCoin = () => {
 
   return (
     <div className="coin-stage">
-      <button
-        type="button"
-        className={`coin-3d ${fast ? 'fast' : ''}`}
-        onClick={handleSpinBoost}
-        aria-label="Spin the Coin Battle coin"
-        title="Click to boost spin!"
-      >
-        {Z_LAYERS.map((z) => (
-          <i key={z} style={{ '--z': `${z}px` }} />
-        ))}
-        <i className="face" style={{ '--z': '12px' }}>
-          CB
-        </i>
-        <i className="face back">CB</i>
-      </button>
+      <div className="coin-glow-backdrop" />
+      <div className="coin-3d-wrapper">
+        <button
+          type="button"
+          className={`coin-3d ${fast ? 'fast' : ''}`}
+          onClick={handleSpinBoost}
+          aria-label="Spin the Coin Battle coin"
+          title="Click to spin faster!"
+        >
+          {RIM_LAYERS.map((z) => (
+            <span key={z} className="coin-rim" style={{ '--z': `${z}px` }} />
+          ))}
+
+          <span className="coin-face front">
+            <span className="coin-inner-ring">
+              <span className="coin-monogram">CB</span>
+              <span className="coin-subtext">ARENA COIN</span>
+              <span className="coin-sheen" />
+            </span>
+          </span>
+
+          <span className="coin-face back">
+            <span className="coin-inner-ring">
+              <span className="coin-monogram">CB</span>
+              <span className="coin-subtext">100% POT</span>
+              <span className="coin-sheen" />
+            </span>
+          </span>
+        </button>
+      </div>
+      <div className="coin-shadow" />
     </div>
   );
 };

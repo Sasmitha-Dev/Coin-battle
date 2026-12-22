@@ -1,0 +1,359 @@
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
+import {
+  Shield,
+  CheckCircle2,
+  XCircle,
+  Eye,
+  Swords,
+  Users,
+  Landmark,
+  X,
+  Coins,
+} from 'lucide-react';
+import { useEconomy } from '../context/useEconomy';
+
+const AdminPortal = () => {
+  const {
+    profile,
+    paymentRequests,
+    verifyPaymentRequest,
+    bets,
+    adminSettleBet,
+    allProfiles,
+    adminAdjustCoins,
+    adminToggleBan,
+  } = useEconomy();
+  const navigate = useNavigate();
+
+  const [tab, setTab] = useState('payments'); // 'payments' | 'matches' | 'users'
+  const [previewReceipt, setPreviewReceipt] = useState(null);
+
+  if (profile.role !== 'admin') {
+    return (
+      <div className="glass-panel" style={{ maxWidth: '500px', margin: '4rem auto', padding: '2.5rem', textAlign: 'center' }}>
+        <Shield size={44} className="text-rose" style={{ margin: '0 auto 1rem' }} />
+        <h2 style={{ marginBottom: '0.5rem' }}>Admin Access Required</h2>
+        <p className="text-text-muted" style={{ marginBottom: '1.5rem' }}>
+          Sign in with an Admin account (or use the Admin Demo button on the Login page) to verify bank receipts and manage matches.
+        </p>
+        <button className="btn btn-primary" onClick={() => navigate('/login')}>
+          Go to Login Page
+        </button>
+      </div>
+    );
+  }
+
+  const pendingCount = paymentRequests.filter((r) => r.status === 'waiting for payment verification').length;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      style={{ paddingTop: '1rem' }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-gold)', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.4rem' }}>
+            <Shield size={16} /> COIN BATTLE ADMIN PORTAL
+          </div>
+          <h1 style={{ fontSize: 'clamp(1.8rem, 3.5vw, 2.5rem)', margin: 0 }}>
+            Verification & <span className="text-gradient">Operations</span>
+          </h1>
+        </div>
+
+        {/* Tab Switcher */}
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            className={`btn ${tab === 'payments' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setTab('payments')}
+          >
+            <Landmark size={16} /> Payments ({pendingCount} Pending)
+          </button>
+          <button
+            className={`btn ${tab === 'matches' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setTab('matches')}
+          >
+            <Swords size={16} /> Matches
+          </button>
+          <button
+            className={`btn ${tab === 'users' ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => setTab('users')}
+          >
+            <Users size={16} /> Players
+          </button>
+        </div>
+      </div>
+
+      {/* Tab 1: Bank Transfer Payment Verification Queue */}
+      {tab === 'payments' && (
+        <div className="glass-panel" style={{ padding: '1.75rem' }}>
+          <h3 style={{ margin: '0 0 1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Landmark size={19} className="text-gold" /> Bank Transfer Receipts Queue
+          </h3>
+
+          {paymentRequests.length === 0 ? (
+            <p className="text-text-muted">No payment requests submitted yet.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {paymentRequests.map((req) => {
+                const isWaiting = req.status === 'waiting for payment verification';
+                const isVerified = req.status === 'verified';
+                const statusCol = isVerified
+                  ? 'var(--color-emerald)'
+                  : isWaiting
+                  ? 'var(--color-gold)'
+                  : 'var(--color-rose)';
+
+                return (
+                  <div
+                    key={req.id}
+                    style={{
+                      padding: '1.25rem',
+                      borderRadius: '10px',
+                      background: 'rgba(255,255,255,0.03)',
+                      border: '1px solid var(--color-border)',
+                      borderLeft: `4px solid ${statusCol}`,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '1rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '1.05rem' }}>{req.playerName}</strong>
+                        <span className="font-mono text-gold" style={{ fontWeight: 700 }}>
+                          +{req.coinAmount.toLocaleString()} Coins
+                        </span>
+                        <span className="text-text-muted">({req.priceLabel})</span>
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            textTransform: 'uppercase',
+                            padding: '0.2rem 0.6rem',
+                            borderRadius: '999px',
+                            background: `${statusCol}1f`,
+                            color: statusCol,
+                          }}
+                        >
+                          {req.status}
+                        </span>
+                      </div>
+                      <div className="text-text-muted" style={{ fontSize: '0.84rem', marginTop: '0.35rem' }}>
+                        Ref: <strong className="font-mono text-cyan">{req.referenceCode}</strong> • Sender Bank: {req.senderBank} • File: {req.receiptName} • {req.createdAt}
+                      </div>
+                      {req.note && (
+                        <div className="text-text-muted" style={{ fontSize: '0.8rem', marginTop: '0.2rem' }}>
+                          Note: “{req.note}”
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                      {req.receiptData && (
+                        <button
+                          className="btn btn-ghost"
+                          style={{ padding: '0.5rem 0.9rem', fontSize: '0.82rem' }}
+                          onClick={() => setPreviewReceipt(req)}
+                        >
+                          <Eye size={15} /> View Receipt
+                        </button>
+                      )}
+
+                      {isWaiting && (
+                        <>
+                          <button
+                            className="btn btn-primary"
+                            style={{ padding: '0.5rem 0.95rem', fontSize: '0.82rem' }}
+                            onClick={() => verifyPaymentRequest(req.id, true)}
+                          >
+                            <CheckCircle2 size={15} /> Verify & Credit Coins
+                          </button>
+                          <button
+                            className="btn btn-ghost"
+                            style={{ padding: '0.5rem 0.9rem', fontSize: '0.82rem', color: 'var(--color-rose)' }}
+                            onClick={() => verifyPaymentRequest(req.id, false)}
+                          >
+                            <XCircle size={15} /> Reject
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: Match Settlement */}
+      {tab === 'matches' && (
+        <div className="glass-panel" style={{ padding: '1.75rem' }}>
+          <h3 style={{ margin: '0 0 1.25rem' }}>Settle Active Matches</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            {bets.map((b) => (
+              <div
+                key={b.id}
+                className="match-card"
+                style={{
+                  padding: '1.15rem 1.35rem',
+                  background: 'rgba(255,255,255,0.03)',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '1rem',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{b.title}</div>
+                  <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>
+                    Status: <strong style={{ color: b.status === 'settled' ? 'var(--color-emerald)' : 'var(--color-gold)' }}>{b.status.toUpperCase()}</strong> • {b.participants} Bettors
+                  </div>
+                </div>
+
+                {b.status === 'settled' ? (
+                  <span className="text-emerald font-mono" style={{ fontWeight: 700 }}>
+                    Settled
+                  </span>
+                ) : (
+                  <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <button
+                      className="btn btn-outline"
+                      style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}
+                      onClick={() => adminSettleBet(b.id, b.options[0].id)}
+                    >
+                      {b.options[0].label} Won
+                    </button>
+                    <button
+                      className="btn btn-ghost"
+                      style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem', color: 'var(--color-rose)' }}
+                      onClick={() => adminSettleBet(b.id, b.options[1].id)}
+                    >
+                      {b.options[1].label} Won
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3: Players */}
+      {tab === 'users' && (
+        <div className="glass-panel" style={{ padding: '1.75rem', overflowX: 'auto' }}>
+          <h3 style={{ margin: '0 0 1.25rem' }}>Registered Players</h3>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--color-border)', textAlign: 'left', color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>
+                <th style={{ padding: '0.75rem' }}>Player</th>
+                <th style={{ padding: '0.75rem' }}>Role</th>
+                <th style={{ padding: '0.75rem' }}>Balance</th>
+                <th style={{ padding: '0.75rem' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allProfiles.map((u) => (
+                <tr key={u.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
+                  <td style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>
+                    {u.name} {u.banned && <span className="text-rose" style={{ fontSize: '0.75rem' }}>(BANNED)</span>}
+                  </td>
+                  <td style={{ padding: '0.85rem 0.75rem', textTransform: 'uppercase', fontSize: '0.8rem', color: u.role === 'admin' ? 'var(--color-gold)' : 'var(--color-text-muted)' }}>
+                    {u.role || 'user'}
+                  </td>
+                  <td className="font-mono text-gold" style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>
+                    <Coins size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                    {(u.coin_balance ?? 0).toLocaleString()}
+                  </td>
+                  <td style={{ padding: '0.85rem 0.75rem', display: 'flex', gap: '0.5rem' }}>
+                    <button
+                      className="btn btn-outline"
+                      style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem' }}
+                      onClick={() => adminAdjustCoins(u.id, 100)}
+                    >
+                      +100 Coins
+                    </button>
+                    <button
+                      className="btn btn-ghost"
+                      style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: u.banned ? 'var(--color-emerald)' : 'var(--color-rose)' }}
+                      onClick={() => adminToggleBan(u.id)}
+                    >
+                      {u.banned ? 'Unban' : 'Ban'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Receipt Image Preview Modal */}
+      <AnimatePresence>
+        {previewReceipt && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setPreviewReceipt(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(4, 3, 12, 0.88)',
+              backdropFilter: 'blur(8px)',
+              zIndex: 1200,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+            }}
+          >
+            <motion.div
+              initial={{ scale: 0.9 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.9 }}
+              onClick={(e) => e.stopPropagation()}
+              className="glass-panel"
+              style={{ padding: '1.5rem', maxWidth: '560px', width: '100%', position: 'relative' }}
+            >
+              <button
+                onClick={() => setPreviewReceipt(null)}
+                style={{
+                  position: 'absolute',
+                  top: '1rem',
+                  right: '1rem',
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--color-text-muted)',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={18} />
+              </button>
+              <h3 style={{ marginBottom: '0.75rem' }}>Receipt: {previewReceipt.referenceCode}</h3>
+              {previewReceipt.receiptData.startsWith('data:image') ? (
+                <img
+                  src={previewReceipt.receiptData}
+                  alt="Bank Transfer Receipt"
+                  style={{ width: '100%', maxHeight: '65vh', objectFit: 'contain', borderRadius: '8px' }}
+                />
+              ) : (
+                <p className="text-text-muted">Uploaded file: {previewReceipt.receiptName}</p>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+};
+
+export default AdminPortal;
