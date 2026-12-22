@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { X, Coins, MessageSquare, Send, Flame, ShieldCheck, Users } from 'lucide-react';
+import { X, Coins, MessageSquare, Send, Flame, ShieldCheck, Users, Tv, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { SUPPORTED_GAMES } from '../data/seedData';
 import { useEconomy } from '../context/useEconomy';
 import GameIcon from './GameIcon';
 
 const BetSlipModal = ({ bet, onClose }) => {
-  const { coinBalance, placeBet, addBetComment, bets } = useEconomy();
+  const { coinBalance, placeBet, addBetComment, moderateBetComment, bets, profile } = useEconomy();
   // Always read latest version of this bet from context so comments & pools update live
   const liveBet = bets.find((b) => b.id === bet.id) || bet;
+  const canModerate = profile.role === 'admin' || liveBet.creator === profile.name;
+  const visibleComments = liveBet.comments.filter((c) => canModerate || !c.isHidden);
 
   const [selectedOptionId, setSelectedOptionId] = useState(liveBet.options[0]?.id || 'opt-a');
   const [stake, setStake] = useState(Math.min(Math.max(liveBet.minBet, 100), liveBet.maxBet));
@@ -145,9 +147,27 @@ const BetSlipModal = ({ bet, onClose }) => {
         </div>
 
         <h3 style={{ fontSize: '1.45rem', marginBottom: '0.4rem', paddingRight: '2rem' }}>{liveBet.title}</h3>
-        <p className="text-text-muted" style={{ fontSize: '0.88rem', marginBottom: '1.25rem' }}>
+        <p className="text-text-muted" style={{ fontSize: '0.88rem', marginBottom: '0.9rem' }}>
           {liveBet.description}
         </p>
+
+        {liveBet.liveUrl && (
+          <a
+            href={liveBet.liveUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-outline"
+            style={{
+              width: '100%',
+              marginBottom: '1.1rem',
+              borderColor: 'var(--color-rose)',
+              color: 'var(--color-rose)',
+              background: 'rgba(251, 59, 127, 0.08)',
+            }}
+          >
+            <Tv size={17} /> Watch Live Stream ({liveBet.liveUrl.includes('youtube') || liveBet.liveUrl.includes('youtu.be') ? 'YouTube Live' : liveBet.liveUrl.includes('facebook') ? 'Facebook Live' : 'External Stream'})
+          </a>
+        )}
 
         {/* Pool Split Progress Bar */}
         <div style={{ marginBottom: '1.25rem' }}>
@@ -299,13 +319,13 @@ const BetSlipModal = ({ bet, onClose }) => {
             </button>
           </form>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '150px', overflowY: 'auto' }}>
-            {liveBet.comments.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '175px', overflowY: 'auto' }}>
+            {visibleComments.length === 0 ? (
               <div className="text-text-muted" style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Flame size={14} className="text-purple" /> Be the first to comment on this match!
+                <Flame size={14} className="text-purple" /> Be the first to comment on this live match!
               </div>
             ) : (
-              liveBet.comments.map((c) => (
+              visibleComments.map((c) => (
                 <div
                   key={c.id}
                   style={{
@@ -314,11 +334,39 @@ const BetSlipModal = ({ bet, onClose }) => {
                     background: 'rgba(255,255,255,0.03)',
                     border: '1px solid var(--color-border)',
                     fontSize: '0.85rem',
+                    opacity: c.isHidden ? 0.45 : 1,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
-                    <strong className="text-cyan">{c.author}</strong>
-                    <span className="text-text-muted" style={{ fontSize: '0.75rem' }}>{c.time}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem', gap: '0.5rem' }}>
+                    <div>
+                      <strong className="text-cyan">{c.author}</strong>
+                      {c.isHidden && (
+                        <span className="text-rose" style={{ fontSize: '0.7rem', marginLeft: '0.4rem' }}>[Hidden]</span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <span className="text-text-muted" style={{ fontSize: '0.75rem' }}>{c.time}</span>
+                      {canModerate && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => moderateBetComment(liveBet.id, c.id, c.isHidden ? 'unhide' : 'hide')}
+                            title={c.isHidden ? 'Unhide comment' : 'Hide comment'}
+                            style={{ background: 'none', border: 'none', color: 'var(--color-gold)', cursor: 'pointer', padding: '2px' }}
+                          >
+                            {c.isHidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moderateBetComment(liveBet.id, c.id, 'remove')}
+                            title="Remove comment"
+                            style={{ background: 'none', border: 'none', color: 'var(--color-rose)', cursor: 'pointer', padding: '2px' }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <div style={{ color: '#e2e8f0' }}>{c.text}</div>
                 </div>

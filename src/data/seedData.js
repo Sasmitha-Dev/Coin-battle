@@ -215,3 +215,88 @@ export const LEADERBOARD_PLAYERS = [
   { rank: 4, name: 'CypherPulse', tier: 'Diamond', wins: 84, winRate: '61%', profit: 9870 },
   { rank: 5, name: 'BoostGod', tier: 'Platinum', wins: 73, winRate: '58%', profit: 6540 },
 ];
+
+export const INITIAL_EVENTS = [
+  {
+    id: 'evt-1',
+    title: 'Coin Battle Valorant Winter Cup',
+    game: 'valorant',
+    description: '16-team single elimination community championship. Live stream finals & 10,000 Coin prize pool.',
+    posterUrl: '/games/valorant.jpg',
+    startsAt: 'Saturday 8:00 PM',
+    prizePool: 10000,
+    status: 'upcoming',
+    createdBy: 'ArenaAdmin',
+  },
+  {
+    id: 'evt-2',
+    title: 'CS2 Mirage Midnight Showdown',
+    game: 'cs2',
+    description: 'Open 5v5 Faceit-verified community clash with live caster desk.',
+    posterUrl: '/games/cs2.jpg',
+    startsAt: 'LIVE NOW',
+    prizePool: 5000,
+    status: 'live',
+    createdBy: 'ArenaAdmin',
+  },
+];
+
+export const INITIAL_NOTIFICATIONS = [
+  {
+    id: 'notif-1',
+    targetPlayerId: null,
+    targetPlayerName: 'All Users',
+    title: 'Welcome to Coin Battle Season 1',
+    message: 'New Game Rooms, live stream match links, and bank top-up verification are now live!',
+    type: 'global',
+    sender: 'ArenaAdmin',
+    time: '1h ago',
+  },
+];
+
+export const INITIAL_GAME_ROOMS = [
+  {
+    id: 'room-1',
+    name: 'VCT Watchparty & Scrims Room',
+    game: 'valorant',
+    organizer: 'VCT_Insider',
+    liveUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+    description: 'Official community watchparty room. Drop your match posters, react to highlights, and organize 5v5 scrims.',
+    posts: [
+      {
+        id: 'rp-1',
+        author: 'VCT_Insider',
+        title: 'Grand Finals Poster — Sentinels vs Cloud9',
+        details: 'Bo3 starts tonight! Tune into our YouTube Live stream and back your side in the Bet Arena.',
+        posterUrl: '/games/valorant.jpg',
+        reactions: { hype: 18, gg: 9, love: 14, clutch: 7 },
+        hiddenReactions: [],
+        time: '14m ago',
+        comments: [
+          { id: 'rc-1', author: 'NeonSamurai', text: 'This poster looks sick! Watching live now.', isHidden: false, time: '8m ago' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'room-2',
+    name: 'CS2 High-Stakes Mirage Hub',
+    game: 'cs2',
+    organizer: 'Kaos_AWP',
+    liveUrl: 'https://www.facebook.com/gaming',
+    description: '5v5 Mirage wagers, team recruitment, and live Facebook Gaming broadcast.',
+    posts: [
+      {
+        id: 'rp-2',
+        author: 'Kaos_AWP',
+        title: 'Midnight Mirage 5v5 — Open Bracket',
+        details: 'Looking for 2 more challenger stacks. 100 Coin entry per player.',
+        posterUrl: '/games/cs2.jpg',
+        reactions: { hype: 11, gg: 5, love: 4, clutch: 9 },
+        hiddenReactions: [],
+        time: '32m ago',
+        comments: [],
+      },
+    ],
+  },
+];

@@ -16,6 +16,7 @@ const CreateBetModal = ({ onClose }) => {
   const [maxBet, setMaxBet] = useState(1500);
   const [startsAt, setStartsAt] = useState('Starts in 15m');
   const [description, setDescription] = useState('');
+  const [liveUrl, setLiveUrl] = useState('');
   const [initialStake, setInitialStake] = useState(50);
 
   const selectableGames = SUPPORTED_GAMES.filter((g) => g.id !== 'all');
@@ -33,6 +34,7 @@ const CreateBetModal = ({ onClose }) => {
       maxBet,
       startsAt,
       description,
+      liveUrl,
       initialStake: Number(initialStake) || 0,
     });
     if (created) {
@@ -261,6 +263,19 @@ const CreateBetModal = ({ onClose }) => {
                 onChange={(e) => setInitialStake(e.target.value)}
               />
             </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem' }}>
+              Live Stream Link (YouTube Live, Facebook Live, Twitch — Optional)
+            </label>
+            <input
+              type="url"
+              className="cb-input"
+              placeholder="https://youtube.com/live/... or https://facebook.com/..."
+              value={liveUrl}
+              onChange={(e) => setLiveUrl(e.target.value)}
+            />
           </div>
 
           <div>

@@ -156,6 +156,68 @@ CREATE TABLE IF NOT EXISTS public.community_posts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Live URL on bets & moderation flag on bet_comments
+ALTER TABLE public.bets ADD COLUMN IF NOT EXISTS live_url TEXT DEFAULT '';
+ALTER TABLE public.bet_comments ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
+
+-- 8. Admin-Organized Events
+CREATE TABLE IF NOT EXISTS public.events (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  game TEXT NOT NULL DEFAULT 'valorant',
+  description TEXT NOT NULL DEFAULT '',
+  poster_url TEXT NOT NULL DEFAULT '',
+  starts_at TEXT NOT NULL DEFAULT 'Upcoming',
+  prize_pool INTEGER NOT NULL DEFAULT 1000,
+  status TEXT NOT NULL DEFAULT 'upcoming', -- 'upcoming' | 'live' | 'cancelled' | 'completed'
+  created_by TEXT NOT NULL DEFAULT 'ArenaAdmin',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 9. Global & Private User Notifications
+CREATE TABLE IF NOT EXISTS public.notifications (
+  id TEXT PRIMARY KEY,
+  target_player_id TEXT, -- NULL means global broadcast to all users
+  target_player_name TEXT DEFAULT 'All Users',
+  title TEXT NOT NULL,
+  message TEXT NOT NULL,
+  type TEXT NOT NULL DEFAULT 'global', -- 'global' | 'private' | 'match' | 'event'
+  sender TEXT NOT NULL DEFAULT 'ArenaAdmin',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 10. Organizer Game Rooms, Posters & Reactions
+CREATE TABLE IF NOT EXISTS public.game_rooms (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  game TEXT NOT NULL DEFAULT 'valorant',
+  organizer TEXT NOT NULL,
+  live_url TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.room_posts (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL REFERENCES public.game_rooms(id) ON DELETE CASCADE,
+  author TEXT NOT NULL,
+  title TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  poster_url TEXT NOT NULL DEFAULT '',
+  reactions JSONB NOT NULL DEFAULT '{"hype":0,"gg":0,"love":0,"clutch":0}'::jsonb,
+  hidden_reactions JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.room_comments (
+  id TEXT PRIMARY KEY,
+  post_id TEXT NOT NULL REFERENCES public.room_posts(id) ON DELETE CASCADE,
+  author TEXT NOT NULL,
+  text TEXT NOT NULL,
+  is_hidden BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- ============================================================================
 -- Permissions & Row Level Security (RLS)
 -- ============================================================================
@@ -171,6 +233,31 @@ ALTER TABLE public.bet_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_bets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.community_posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.game_rooms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.room_posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.room_comments ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public events access" ON public.events;
+CREATE POLICY "Public events access" ON public.events
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public notifications access" ON public.notifications;
+CREATE POLICY "Public notifications access" ON public.notifications
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public game_rooms access" ON public.game_rooms;
+CREATE POLICY "Public game_rooms access" ON public.game_rooms
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public room_posts access" ON public.room_posts;
+CREATE POLICY "Public room_posts access" ON public.room_posts
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public room_comments access" ON public.room_comments;
+CREATE POLICY "Public room_comments access" ON public.room_comments
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Public users access" ON public.users;
 CREATE POLICY "Public users access" ON public.users

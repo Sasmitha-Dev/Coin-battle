@@ -13,6 +13,7 @@ import TeamManagement from './views/TeamManagement';
 import ResultsEngine from './views/ResultsEngine';
 import AuthPage from './views/AuthPage';
 import AdminPortal from './views/AdminPortal';
+import GameRooms from './views/GameRooms';
 
 const AnimatedRoutes = () => {
   const location = useLocation();
@@ -36,6 +37,7 @@ const AnimatedRoutes = () => {
           <Route path="/results" element={<ResultsEngine />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/admin" element={<AdminPortal />} />
+          <Route path="/rooms" element={<GameRooms />} />
         </Routes>
       </motion.div>
     </AnimatePresence>

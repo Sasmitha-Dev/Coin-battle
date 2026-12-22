@@ -6,6 +6,9 @@ import {
   INITIAL_USER_BETS,
   INITIAL_TRANSACTIONS,
   INITIAL_COMMUNITY_FEED,
+  INITIAL_EVENTS,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_GAME_ROOMS,
 } from '../data/seedData';
 
 const loadStorage = (key, fallback) => {
@@ -47,6 +50,7 @@ const mapBetRow = (row, comments = []) => ({
   minBet: row.min_bet,
   maxBet: row.max_bet,
   participants: row.participants,
+  liveUrl: row.live_url || '',
   winnerOptionId: row.winner_option_id || null,
   options: [
     { id: row.opt_a_id || 'opt-a', label: row.opt_a_label, pool: row.opt_a_pool, backers: row.opt_a_backers },
@@ -58,6 +62,7 @@ const mapBetRow = (row, comments = []) => ({
       id: c.id,
       author: c.author,
       text: c.text,
+      isHidden: Boolean(c.is_hidden),
       time: formatRelativeTime(c.created_at),
     })),
 });
@@ -119,6 +124,16 @@ export const EconomyProvider = ({ children }) => {
   );
   const [communityFeed, setCommunityFeed] = useState(() =>
     loadStorage('cb_community_feed', INITIAL_COMMUNITY_FEED)
+  );
+  const [events, setEvents] = useState(() => loadStorage('cb_events', INITIAL_EVENTS));
+  const [notifications, setNotifications] = useState(() =>
+    loadStorage('cb_notifications', INITIAL_NOTIFICATIONS)
+  );
+  const [readNotificationIds, setReadNotificationIds] = useState(() =>
+    loadStorage('cb_read_notifs', [])
+  );
+  const [gameRooms, setGameRooms] = useState(() =>
+    loadStorage('cb_game_rooms', INITIAL_GAME_ROOMS)
   );
   const [lastDailyClaim, setLastDailyClaim] = useState(() =>
     localStorage.getItem('cb_daily_claim') || null
@@ -333,6 +348,22 @@ export const EconomyProvider = ({ children }) => {
   useEffect(() => {
     localStorage.setItem('cb_community_feed', JSON.stringify(communityFeed));
   }, [communityFeed]);
+
+  useEffect(() => {
+    localStorage.setItem('cb_events', JSON.stringify(events));
+  }, [events]);
+
+  useEffect(() => {
+    localStorage.setItem('cb_notifications', JSON.stringify(notifications));
+  }, [notifications]);
+
+  useEffect(() => {
+    localStorage.setItem('cb_read_notifs', JSON.stringify(readNotificationIds));
+  }, [readNotificationIds]);
+
+  useEffect(() => {
+    localStorage.setItem('cb_game_rooms', JSON.stringify(gameRooms));
+  }, [gameRooms]);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -890,7 +921,7 @@ export const EconomyProvider = ({ children }) => {
 
   // Organize a new community bet or wager lobby
   const createBet = useCallback(
-    ({ title, game, type, sideA, sideB, minBet, maxBet, startsAt, description, initialStake }) => {
+    ({ title, game, type, sideA, sideB, minBet, maxBet, startsAt, description, initialStake, liveUrl = '' }) => {
       const seedStake = Number(initialStake) || 0;
       if (seedStake > 0 && coinBalance < seedStake) {
         pushToast({
@@ -907,6 +938,7 @@ export const EconomyProvider = ({ children }) => {
       const newDesc = description?.trim() || 'Community-organized match wager.';
       const parsedMin = Number(minBet) || 25;
       const parsedMax = Number(maxBet) || 2500;
+      const cleanLiveUrl = liveUrl?.trim() || '';
 
       const newBet = {
         id: newBetId,
@@ -920,6 +952,7 @@ export const EconomyProvider = ({ children }) => {
         minBet: parsedMin,
         maxBet: parsedMax,
         participants: seedStake > 0 ? 1 : 0,
+        liveUrl: cleanLiveUrl,
         options: [
           { id: 'opt-a', label: sideA.trim(), pool: seedStake, backers: seedStake > 0 ? 1 : 0 },
           { id: 'opt-b', label: sideB.trim(), pool: 0, backers: 0 },
@@ -942,6 +975,7 @@ export const EconomyProvider = ({ children }) => {
             min_bet: parsedMin,
             max_bet: parsedMax,
             participants: newBet.participants,
+            live_url: cleanLiveUrl,
             opt_a_id: 'opt-a',
             opt_a_label: sideA.trim(),
             opt_a_pool: seedStake,
@@ -1300,6 +1334,427 @@ export const EconomyProvider = ({ children }) => {
     [profile.name, profile.tier, pushToast]
   );
 
+  // Notifications (Global Broadcast & Private Direct Messages)
+  const sendNotification = useCallback(
+    ({ targetPlayerId = null, targetPlayerName = 'All Users', title, message, type = 'global' }) => {
+      if (!title.trim() || !message.trim()) return;
+      const notifId = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      const newNotif = {
+        id: notifId,
+        targetPlayerId: targetPlayerId || null,
+        targetPlayerName: targetPlayerId ? targetPlayerName : 'All Users',
+        title: title.trim(),
+        message: message.trim(),
+        type: targetPlayerId ? 'private' : type,
+        sender: profile.name,
+        time: 'Just now',
+      };
+
+      setNotifications((prev) => [newNotif, ...prev]);
+
+      if (supabase) {
+        supabase
+          .from('notifications')
+          .insert({
+            id: notifId,
+            target_player_id: targetPlayerId || null,
+            target_player_name: newNotif.targetPlayerName,
+            title: newNotif.title,
+            message: newNotif.message,
+            type: newNotif.type,
+            sender: profile.name,
+          })
+          .then(({ error }) => {
+            if (error) console.warn('Supabase notification insert error:', error.message);
+          });
+      }
+    },
+    [profile.name]
+  );
+
+  const markAllNotificationsRead = useCallback(() => {
+    setReadNotificationIds(notifications.map((n) => n.id));
+  }, [notifications]);
+
+  // Admin: Add & Remove Users
+  const adminAddUser = useCallback(
+    ({ name, email, role = 'user', coinBalance: initialCoins = 1250 }) => {
+      if (!name.trim() || !email.trim()) return;
+      const uid = `user-${Date.now()}`;
+      const newUser = {
+        id: uid,
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        role,
+        status: 'active',
+        banned: false,
+        coin_balance: Number(initialCoins) || 0,
+      };
+      setAllProfiles((prev) => [newUser, ...prev]);
+      if (supabase) {
+        supabase.from('users').insert({
+          id: uid,
+          email: newUser.email,
+          username: newUser.name,
+          role,
+          status: 'active',
+          coin_balance: newUser.coin_balance,
+        });
+        supabase.from('profiles').insert({
+          id: uid,
+          email: newUser.email,
+          name: newUser.name,
+          role,
+          status: 'active',
+          banned: false,
+          coin_balance: newUser.coin_balance,
+        });
+      }
+      pushToast({ type: 'success', title: 'User Added', message: `${newUser.name} (${role}) added.` });
+    },
+    [pushToast]
+  );
+
+  const adminRemoveUser = useCallback(
+    (targetId) => {
+      const target = allProfiles.find((p) => p.id === targetId);
+      setAllProfiles((prev) => prev.filter((p) => p.id !== targetId));
+      if (supabase) {
+        supabase.from('users').delete().eq('id', targetId);
+        supabase.from('profiles').delete().eq('id', targetId);
+      }
+      pushToast({
+        type: 'warning',
+        title: 'User Removed',
+        message: `${target?.name || 'User'} was removed from the platform.`,
+      });
+    },
+    [allProfiles, pushToast]
+  );
+
+  // Admin: Organize Match (broadcasts notice) & Cancel Match (refunds + broadcasts notice)
+  const adminOrganizeMatch = useCallback(
+    (betPayload) => {
+      const created = createBet(betPayload);
+      if (created) {
+        sendNotification({
+          title: `New Official Match: ${created.title}`,
+          message: `${created.options[0].label} vs ${created.options[1].label} (${created.startsAt}). Place your picks now!`,
+          type: 'match',
+        });
+      }
+      return created;
+    },
+    [createBet, sendNotification]
+  );
+
+  const adminCancelBet = useCallback(
+    (betId) => {
+      const targetBet = bets.find((b) => b.id === betId);
+      if (!targetBet || targetBet.status === 'cancelled') return;
+
+      setBets((prev) =>
+        prev.map((b) => (b.id === betId ? { ...b, status: 'cancelled', startsAt: 'CANCELLED' } : b))
+      );
+
+      if (supabase) {
+        supabase.from('bets').update({ status: 'cancelled', starts_at: 'CANCELLED' }).eq('id', betId);
+      }
+
+      // Refund active user bets on this match
+      userBets.forEach((ub) => {
+        if (ub.betId === betId && ub.status === 'active') {
+          setUserBets((prev) =>
+            prev.map((item) => (item.id === ub.id ? { ...item, status: 'refunded' } : item))
+          );
+          addCoins(ub.stake, `Refund: ${targetBet.title} cancelled`, 'deposit');
+        }
+      });
+
+      sendNotification({
+        title: `Match Cancelled: ${targetBet.title}`,
+        message: 'This match was cancelled by an Admin. All active stakes have been refunded.',
+        type: 'match',
+      });
+
+      pushToast({
+        type: 'warning',
+        title: 'Match Cancelled',
+        message: `"${targetBet.title}" cancelled and all users notified.`,
+      });
+    },
+    [addCoins, bets, pushToast, sendNotification, userBets]
+  );
+
+  // Admin: Organize & Cancel Events (broadcasts global notifications)
+  const createEvent = useCallback(
+    ({ title, game, description, posterUrl, startsAt, prizePool }) => {
+      if (!title.trim()) return null;
+      const evtId = `evt-${Date.now()}`;
+      const newEvt = {
+        id: evtId,
+        title: title.trim(),
+        game,
+        description: description?.trim() || '',
+        posterUrl: posterUrl?.trim() || `/games/${game}.jpg`,
+        startsAt: startsAt?.trim() || 'Upcoming',
+        prizePool: Number(prizePool) || 1000,
+        status: 'upcoming',
+        createdBy: profile.name,
+      };
+      setEvents((prev) => [newEvt, ...prev]);
+
+      if (supabase) {
+        supabase.from('events').insert({
+          id: evtId,
+          title: newEvt.title,
+          game,
+          description: newEvt.description,
+          poster_url: newEvt.posterUrl,
+          starts_at: newEvt.startsAt,
+          prize_pool: newEvt.prizePool,
+          status: 'upcoming',
+          created_by: profile.name,
+        });
+      }
+
+      sendNotification({
+        title: `New Event: ${newEvt.title}`,
+        message: `${newEvt.startsAt} • Prize Pool: ${newEvt.prizePool.toLocaleString()} Coins. ${newEvt.description}`,
+        type: 'event',
+      });
+
+      pushToast({ type: 'success', title: 'Event Published!', message: 'All users have been notified.' });
+      return newEvt;
+    },
+    [profile.name, pushToast, sendNotification]
+  );
+
+  const cancelEvent = useCallback(
+    (eventId) => {
+      const target = events.find((e) => e.id === eventId);
+      if (!target) return;
+      setEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, status: 'cancelled' } : e)));
+      if (supabase) {
+        supabase.from('events').update({ status: 'cancelled' }).eq('id', eventId);
+      }
+      sendNotification({
+        title: `Event Cancelled: ${target.title}`,
+        message: 'This event has been cancelled by an administrator.',
+        type: 'event',
+      });
+      pushToast({ type: 'warning', title: 'Event Cancelled', message: 'All users have been notified.' });
+    },
+    [events, pushToast, sendNotification]
+  );
+
+  // Moderate Bet Live Comments (Organizer or Admin can hide/unhide/remove)
+  const moderateBetComment = useCallback((betId, commentId, action) => {
+    setBets((prev) =>
+      prev.map((b) => {
+        if (b.id !== betId) return b;
+        if (action === 'remove') {
+          return { ...b, comments: b.comments.filter((c) => c.id !== commentId) };
+        }
+        const nextHidden = action === 'hide';
+        return {
+          ...b,
+          comments: b.comments.map((c) => (c.id === commentId ? { ...c, isHidden: nextHidden } : c)),
+        };
+      })
+    );
+    if (supabase) {
+      if (action === 'remove') {
+        supabase.from('bet_comments').delete().eq('id', commentId);
+      } else {
+        supabase.from('bet_comments').update({ is_hidden: action === 'hide' }).eq('id', commentId);
+      }
+    }
+  }, []);
+
+  // Game Rooms: Create Room, Post Posters/Events, React, Comment & Moderate
+  const createGameRoom = useCallback(
+    ({ name, game, liveUrl, description }) => {
+      if (!name.trim()) return null;
+      const roomId = `room-${Date.now()}`;
+      const newRoom = {
+        id: roomId,
+        name: name.trim(),
+        game,
+        organizer: profile.name,
+        liveUrl: liveUrl?.trim() || '',
+        description: description?.trim() || 'Community game room.',
+        posts: [],
+      };
+      setGameRooms((prev) => [newRoom, ...prev]);
+      if (supabase) {
+        supabase.from('game_rooms').insert({
+          id: roomId,
+          name: newRoom.name,
+          game,
+          organizer: profile.name,
+          live_url: newRoom.liveUrl,
+          description: newRoom.description,
+        });
+      }
+      pushToast({ type: 'success', title: 'Game Room Created!', message: `${newRoom.name} is now open.` });
+      return newRoom;
+    },
+    [profile.name, pushToast]
+  );
+
+  const addRoomPost = useCallback(
+    (roomId, { title, details, posterUrl }) => {
+      if (!title.trim()) return;
+      const postId = `rp-${Date.now()}`;
+      const newPost = {
+        id: postId,
+        author: profile.name,
+        title: title.trim(),
+        details: details?.trim() || '',
+        posterUrl: posterUrl?.trim() || '',
+        reactions: { hype: 0, gg: 0, love: 0, clutch: 0 },
+        hiddenReactions: [],
+        time: 'Just now',
+        comments: [],
+      };
+      setGameRooms((prev) =>
+        prev.map((r) => (r.id === roomId ? { ...r, posts: [newPost, ...r.posts] } : r))
+      );
+      if (supabase) {
+        supabase.from('room_posts').insert({
+          id: postId,
+          room_id: roomId,
+          author: profile.name,
+          title: newPost.title,
+          details: newPost.details,
+          poster_url: newPost.posterUrl,
+        });
+      }
+      pushToast({ type: 'success', title: 'Poster Published', message: 'Posted to the game room.' });
+    },
+    [profile.name, pushToast]
+  );
+
+  const reactToRoomPost = useCallback((roomId, postId, reactionKey) => {
+    setGameRooms((prev) =>
+      prev.map((r) => {
+        if (r.id !== roomId) return r;
+        return {
+          ...r,
+          posts: r.posts.map((p) => {
+            if (p.id !== postId) return p;
+            const nextReactions = {
+              ...p.reactions,
+              [reactionKey]: (p.reactions?.[reactionKey] || 0) + 1,
+            };
+            if (supabase) {
+              supabase.from('room_posts').update({ reactions: nextReactions }).eq('id', postId);
+            }
+            return { ...p, reactions: nextReactions };
+          }),
+        };
+      })
+    );
+  }, []);
+
+  const moderateRoomReaction = useCallback((roomId, postId, reactionKey, action = 'hide') => {
+    setGameRooms((prev) =>
+      prev.map((r) => {
+        if (r.id !== roomId) return r;
+        return {
+          ...r,
+          posts: r.posts.map((p) => {
+            if (p.id !== postId) return p;
+            const hidden = new Set(p.hiddenReactions || []);
+            const nextReactions = { ...p.reactions };
+            if (action === 'remove') {
+              nextReactions[reactionKey] = 0;
+              hidden.add(reactionKey);
+            } else if (hidden.has(reactionKey)) {
+              hidden.delete(reactionKey);
+            } else {
+              hidden.add(reactionKey);
+            }
+            const hiddenArr = Array.from(hidden);
+            if (supabase) {
+              supabase
+                .from('room_posts')
+                .update({ reactions: nextReactions, hidden_reactions: hiddenArr })
+                .eq('id', postId);
+            }
+            return { ...p, reactions: nextReactions, hiddenReactions: hiddenArr };
+          }),
+        };
+      })
+    );
+  }, []);
+
+  const addRoomComment = useCallback(
+    (roomId, postId, text) => {
+      if (!text.trim()) return;
+      const commentId = `rc-${Date.now()}`;
+      const cleanText = text.trim();
+      setGameRooms((prev) =>
+        prev.map((r) => {
+          if (r.id !== roomId) return r;
+          return {
+            ...r,
+            posts: r.posts.map((p) =>
+              p.id === postId
+                ? {
+                    ...p,
+                    comments: [
+                      { id: commentId, author: profile.name, text: cleanText, isHidden: false, time: 'Just now' },
+                      ...p.comments,
+                    ],
+                  }
+                : p
+            ),
+          };
+        })
+      );
+      if (supabase) {
+        supabase.from('room_comments').insert({
+          id: commentId,
+          post_id: postId,
+          author: profile.name,
+          text: cleanText,
+        });
+      }
+    },
+    [profile.name]
+  );
+
+  const moderateRoomComment = useCallback((roomId, postId, commentId, action) => {
+    setGameRooms((prev) =>
+      prev.map((r) => {
+        if (r.id !== roomId) return r;
+        return {
+          ...r,
+          posts: r.posts.map((p) => {
+            if (p.id !== postId) return p;
+            if (action === 'remove') {
+              return { ...p, comments: p.comments.filter((c) => c.id !== commentId) };
+            }
+            const nextHidden = action === 'hide';
+            return {
+              ...p,
+              comments: p.comments.map((c) => (c.id === commentId ? { ...c, isHidden: nextHidden } : c)),
+            };
+          }),
+        };
+      })
+    );
+    if (supabase) {
+      if (action === 'remove') {
+        supabase.from('room_comments').delete().eq('id', commentId);
+      } else {
+        supabase.from('room_comments').update({ is_hidden: action === 'hide' }).eq('id', commentId);
+      }
+    }
+  }, []);
+
   const toggleFeedLike = useCallback((postId) => {
     setCommunityFeed((prev) =>
       prev.map((p) => {
@@ -1341,13 +1796,32 @@ export const EconomyProvider = ({ children }) => {
         submitPaymentRequest,
         verifyPaymentRequest,
         adminSettleBet,
+        adminOrganizeMatch,
+        adminCancelBet,
+        adminAddUser,
+        adminRemoveUser,
         adminAdjustCoins,
         adminToggleBan,
+        events,
+        createEvent,
+        cancelEvent,
+        notifications,
+        readNotificationIds,
+        sendNotification,
+        markAllNotificationsRead,
+        gameRooms,
+        createGameRoom,
+        addRoomPost,
+        reactToRoomPost,
+        moderateRoomReaction,
+        addRoomComment,
+        moderateRoomComment,
         bets,
         createBet,
         placeBet,
         resolveUserBet,
         addBetComment,
+        moderateBetComment,
         userBets,
         transactions,
         communityFeed,

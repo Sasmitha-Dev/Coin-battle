@@ -17,6 +17,9 @@ import {
   Shield,
   LogIn,
   LogOut,
+  Bell,
+  Tv,
+  CheckCheck,
 } from 'lucide-react';
 import './Navigation.css';
 
@@ -27,13 +30,23 @@ const Navigation = () => {
     claimDailyBonus,
     canClaimDaily,
     profile,
+    playerId,
     isLoggedIn,
     logoutUser,
+    notifications,
+    readNotificationIds,
+    markAllNotificationsRead,
   } = useEconomy();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  const myNotifications = notifications.filter(
+    (n) => !n.targetPlayerId || n.targetPlayerId === playerId || n.targetPlayerName === profile.name
+  );
+  const unreadCount = myNotifications.filter((n) => !readNotificationIds.includes(n.id)).length;
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 12);
@@ -45,6 +58,7 @@ const Navigation = () => {
   const navLinks = [
     { path: '/', name: 'Home', icon: Home },
     { path: '/matchmaking', name: 'Bet Arena', icon: Swords },
+    { path: '/rooms', name: 'Game Rooms', icon: Tv },
     { path: '/community', name: 'Community', icon: MessageSquare },
     { path: '/dashboard', name: 'Dashboard', icon: LayoutDashboard },
     { path: '/team', name: 'Squads', icon: Users },
@@ -98,6 +112,128 @@ const Navigation = () => {
       </nav>
 
       <div className="nav-actions">
+        {/* Notification Bell */}
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onClick={() => setIsNotifOpen((v) => !v)}
+            aria-label="Notifications"
+            className="btn btn-ghost"
+            style={{ padding: '0.45rem 0.65rem', position: 'relative' }}
+          >
+            <Bell size={16} />
+            {unreadCount > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '-4px',
+                  right: '-4px',
+                  minWidth: '17px',
+                  height: '17px',
+                  borderRadius: '999px',
+                  background: 'var(--color-rose)',
+                  color: '#fff',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '0 4px',
+                }}
+              >
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          <AnimatePresence>
+            {isNotifOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                className="glass-panel"
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 0.6rem)',
+                  right: 0,
+                  width: 'min(340px, 88vw)',
+                  maxHeight: '380px',
+                  overflowY: 'auto',
+                  padding: '1rem',
+                  zIndex: 300,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                  <strong style={{ fontSize: '0.92rem' }}>Notifications ({myNotifications.length})</strong>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllNotificationsRead}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--color-cyan)',
+                        fontSize: '0.76rem',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                      }}
+                    >
+                      <CheckCheck size={14} /> Mark all read
+                    </button>
+                  )}
+                </div>
+
+                {myNotifications.length === 0 ? (
+                  <p className="text-text-muted" style={{ fontSize: '0.82rem' }}>No notifications yet.</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                    {myNotifications.slice(0, 12).map((n) => {
+                      const isUnread = !readNotificationIds.includes(n.id);
+                      const isPrivate = n.type === 'private';
+                      return (
+                        <div
+                          key={n.id}
+                          style={{
+                            padding: '0.65rem 0.75rem',
+                            borderRadius: '8px',
+                            background: isUnread ? 'rgba(34, 211, 238, 0.08)' : 'rgba(255,255,255,0.03)',
+                            border: '1px solid var(--color-border)',
+                            borderLeft: `3px solid ${isPrivate ? 'var(--color-rose)' : 'var(--color-gold)'}`,
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', marginBottom: '0.2rem' }}>
+                            <strong style={{ fontSize: '0.82rem' }}>{n.title}</strong>
+                            <span
+                              style={{
+                                fontSize: '0.65rem',
+                                textTransform: 'uppercase',
+                                padding: '0.1rem 0.4rem',
+                                borderRadius: '4px',
+                                background: isPrivate ? 'rgba(251, 59, 127, 0.2)' : 'rgba(251, 191, 36, 0.2)',
+                                color: isPrivate ? 'var(--color-rose)' : 'var(--color-gold)',
+                                fontWeight: 700,
+                              }}
+                            >
+                              {isPrivate ? 'Private' : 'Notice'}
+                            </span>
+                          </div>
+                          <div className="text-text-muted" style={{ fontSize: '0.78rem', lineHeight: 1.4 }}>{n.message}</div>
+                          <div className="text-text-muted" style={{ fontSize: '0.68rem', marginTop: '0.25rem' }}>
+                            From {n.sender} • {n.time}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
         <motion.button
           whileHover={{ scale: 1.04 }}
           whileTap={{ scale: 0.96 }}
