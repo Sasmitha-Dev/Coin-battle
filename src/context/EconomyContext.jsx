@@ -1059,7 +1059,7 @@ export const EconomyProvider = ({ children }) => {
       if (supabase) {
         const { data } = await supabase
           .from('profiles')
-          .select('id, name, coin_balance, referral_code')
+          .select('id, name, coin_balance, referral_code, referred_by')
           .eq('referral_code', cleanCode)
           .maybeSingle();
         referrer = data;
@@ -1073,6 +1073,17 @@ export const EconomyProvider = ({ children }) => {
       if (!referrer || referrer.id === playerId) {
         const msg = 'Referral ID not found. Make sure it belongs to a registered user.';
         pushToast({ type: 'error', title: 'Invalid Referral ID', message: msg });
+        return { ok: false, error: msg };
+      }
+
+      // Block mutual/reciprocal referrals: if the other user already used your referral ID
+      if (
+        profile.referralCode &&
+        referrer.referred_by &&
+        referrer.referred_by.toUpperCase() === profile.referralCode.toUpperCase()
+      ) {
+        const msg = 'Already claimed';
+        pushToast({ type: 'warning', title: 'Already claimed', message: 'You and this user already claimed a referral bonus together.' });
         return { ok: false, error: msg };
       }
 
