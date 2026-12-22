@@ -222,10 +222,10 @@ const Navigation = () => {
           whileTap={{ scale: 0.96 }}
           onClick={claimDailyBonus}
           className={`daily-btn ${canClaimDaily ? 'available' : 'claimed'}`}
-          title={canClaimDaily ? 'Claim +250 Daily Free Coins' : 'Daily Drop Claimed'}
+          title={canClaimDaily ? 'Claim +80 Free Cron Coins' : 'Daily Drop Claimed'}
         >
           <Gift size={15} />
-          <span className="daily-btn-text">{canClaimDaily ? 'Free +250' : 'Claimed'}</span>
+          <span className="daily-btn-text">{canClaimDaily ? 'Free +80' : 'Claimed'}</span>
           {canClaimDaily && <span className="daily-dot" />}
         </motion.button>
 

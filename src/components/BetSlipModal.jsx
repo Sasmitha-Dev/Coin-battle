@@ -13,7 +13,8 @@ const BetSlipModal = ({ bet, onClose }) => {
   const visibleComments = liveBet.comments.filter((c) => canModerate || !c.isHidden);
 
   const [selectedOptionId, setSelectedOptionId] = useState(liveBet.options[0]?.id || 'opt-a');
-  const [stake, setStake] = useState(Math.min(Math.max(liveBet.minBet, 100), liveBet.maxBet));
+  const effectiveMin = Math.max(100, liveBet.minBet || 100);
+  const [stake, setStake] = useState(Math.min(effectiveMin, liveBet.maxBet));
   const [commentText, setCommentText] = useState('');
 
   const gameMeta = SUPPORTED_GAMES.find((g) => g.id === liveBet.game) || SUPPORTED_GAMES[0];
@@ -48,7 +49,7 @@ const BetSlipModal = ({ bet, onClose }) => {
     setCommentText('');
   };
 
-  const quickAmounts = [50, 100, 250, 500];
+  const quickAmounts = [100, 250, 500, 1000];
 
   return (
     <motion.div
@@ -236,17 +237,17 @@ const BetSlipModal = ({ bet, onClose }) => {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
             <span style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>
-              Wager Amount (Min {liveBet.minBet} • Max {liveBet.maxBet})
+              Wager Amount (Min {effectiveMin} • Max {liveBet.maxBet} Cron Coins)
             </span>
             <span className="font-mono text-gold" style={{ fontSize: '0.85rem' }}>
-              Wallet: {coinBalance.toLocaleString()}
+              Wallet: {coinBalance.toLocaleString()} Cron
             </span>
           </div>
 
           <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
             <input
               type="number"
-              min={liveBet.minBet}
+              min={effectiveMin}
               max={Math.min(liveBet.maxBet, coinBalance)}
               value={stake}
               onChange={(e) => setStake(e.target.value)}
@@ -286,14 +287,14 @@ const BetSlipModal = ({ bet, onClose }) => {
             <div>
               <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>Estimated Payout ({multiplier}x)</div>
               <div className="font-mono text-emerald" style={{ fontSize: '1.25rem', fontWeight: 700 }}>
-                +{estimatedPayout.toLocaleString()} Coins
+                +{estimatedPayout.toLocaleString()} Cron Coins
               </div>
             </div>
             <button
               type="button"
               className="btn btn-primary"
               onClick={handleConfirmBet}
-              disabled={numericStake < liveBet.minBet || numericStake > liveBet.maxBet || numericStake > coinBalance}
+              disabled={numericStake < effectiveMin || numericStake > liveBet.maxBet || numericStake > coinBalance}
             >
               <Coins size={17} /> Place Bet
             </button>

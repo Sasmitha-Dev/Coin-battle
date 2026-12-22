@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS public.users (
   username TEXT NOT NULL DEFAULT 'Player_One',
   role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'banned')),
-  coin_balance INTEGER NOT NULL DEFAULT 1250,
+  coin_balance INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   tier TEXT NOT NULL DEFAULT 'Pro Tier',
   bio TEXT NOT NULL DEFAULT 'Competitive tactician & community bettor.',
   favorite_game TEXT NOT NULL DEFAULT 'valorant',
-  coin_balance INTEGER NOT NULL DEFAULT 1250,
+  coin_balance INTEGER NOT NULL DEFAULT 0,
   last_daily_claim TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -49,11 +49,11 @@ BEGIN
   v_name := COALESCE(NEW.raw_user_meta_data->>'username', split_part(NEW.email, '@', 1), 'Player_One');
 
   INSERT INTO public.users (id, email, username, role, status, coin_balance)
-  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', 1250)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', 0)
   ON CONFLICT (id) DO NOTHING;
 
   INSERT INTO public.profiles (id, email, name, role, status, banned, tier, coin_balance)
-  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', false, 'Contender', 1250)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', false, 'Contender', 0)
   ON CONFLICT (id) DO NOTHING;
 
   RETURN NEW;
@@ -93,7 +93,7 @@ CREATE TABLE IF NOT EXISTS public.bets (
   creator TEXT NOT NULL,
   starts_at TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
-  min_bet INTEGER NOT NULL DEFAULT 25,
+  min_bet INTEGER NOT NULL DEFAULT 100,
   max_bet INTEGER NOT NULL DEFAULT 2500,
   participants INTEGER NOT NULL DEFAULT 0,
   opt_a_id TEXT NOT NULL DEFAULT 'opt-a',
@@ -304,10 +304,10 @@ CREATE POLICY "Public community_posts access" ON public.community_posts
 -- ============================================================================
 INSERT INTO public.bets (id, title, game, type, status, creator, starts_at, description, min_bet, max_bet, participants, opt_a_label, opt_a_pool, opt_a_backers, opt_b_label, opt_b_pool, opt_b_backers)
 VALUES
-  ('bet-101', 'VCT Americas: Sentinels vs Cloud9', 'valorant', 'pool', 'live', 'VCT_Insider', 'LIVE NOW', 'Best of 3 map series. Community pool settles automatically on final map win.', 25, 2500, 142, 'Sentinels', 18400, 89, 'Cloud9', 11200, 53),
+  ('bet-101', 'VCT Americas: Sentinels vs Cloud9', 'valorant', 'pool', 'live', 'VCT_Insider', 'LIVE NOW', 'Best of 3 map series. Community pool settles automatically on final map win.', 100, 2500, 142, 'Sentinels', 18400, 89, 'Cloud9', 11200, 53),
   ('bet-102', 'CS2 Faceit Level 10 — 5v5 Mirage Wager', 'cs2', 'wager', 'open', 'Kaos_AWP', 'Starts in 8m', 'Open 5v5 squad wager. Captain vs Captain draft. Anti-cheat required.', 100, 1000, 18, 'Team Kaos', 4200, 10, 'Challenger Stack', 3600, 8),
-  ('bet-103', 'LCK Showdown: T1 vs Gen.G', 'lol', 'upcoming', 'upcoming', 'RiftOracle', 'Starts in 45m', 'Bo5 Grand Finals rematch. First Baron & series winner predictions open.', 50, 5000, 316, 'T1', 42500, 184, 'Gen.G', 36900, 132),
-  ('bet-104', 'Rocket League 2v2 SSL Showmatch', 'rocket-league', 'wager', 'live', 'BoostGod', 'LIVE • Game 3/5', 'High-flying aerial 2v2 showdown. Winner takes 95% of community & player pool.', 20, 1500, 64, 'FlipReset Duo', 6400, 37, 'DemoKings', 4900, 27)
+  ('bet-103', 'LCK Showdown: T1 vs Gen.G', 'lol', 'upcoming', 'upcoming', 'RiftOracle', 'Starts in 45m', 'Bo5 Grand Finals rematch. First Baron & series winner predictions open.', 100, 5000, 316, 'T1', 42500, 184, 'Gen.G', 36900, 132),
+  ('bet-104', 'Rocket League 2v2 SSL Showmatch', 'rocket-league', 'wager', 'live', 'BoostGod', 'LIVE • Game 3/5', 'High-flying aerial 2v2 showdown. Winner takes 95% of community & player pool.', 100, 1500, 64, 'FlipReset Duo', 6400, 37, 'DemoKings', 4900, 27)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.bet_comments (id, bet_id, author, text)

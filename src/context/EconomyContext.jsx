@@ -72,8 +72,8 @@ export const EconomyProvider = ({ children }) => {
   const [isLoggedIn, setIsLoggedIn] = useState(() => localStorage.getItem('cb_logged_in') === 'true');
 
   const [coinBalance, setCoinBalance] = useState(() => {
-    const saved = localStorage.getItem('cb_coin_balance') || localStorage.getItem('ag_coin_balance');
-    return saved ? parseInt(saved, 10) : 1250;
+    const saved = localStorage.getItem('cb_coin_balance');
+    return saved !== null ? parseInt(saved, 10) : 0;
   });
 
   const [lastDelta, setLastDelta] = useState(null);
@@ -169,10 +169,12 @@ export const EconomyProvider = ({ children }) => {
       setIsLoggedIn(true);
       localStorage.setItem('cb_logged_in', 'true');
 
-      const [{ data: profileRow, error: profileErr }, { data: userRow }] = await Promise.all([
+      const [{ data: profileRow, error: profileErr }, { data: userById }, { data: userByEmail }] = await Promise.all([
         supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
         supabase.from('users').select('*').eq('id', uid).maybeSingle(),
+        cleanEmail ? supabase.from('users').select('*').eq('email', cleanEmail).maybeSingle() : Promise.resolve({ data: null }),
       ]);
+      const userRow = userById || userByEmail;
 
       if (cancelled) return;
 
@@ -184,7 +186,7 @@ export const EconomyProvider = ({ children }) => {
           avatarUrl: metaAvatar,
           role: resolvedRole,
           banned: Boolean(profileRow.banned),
-          tier: profileRow.tier || 'Pro Tier',
+          tier: resolvedRole === 'admin' ? 'Arena Admin' : profileRow.tier || 'Contender',
           bio: profileRow.bio || 'Competitive tactician & community bettor.',
           favoriteGame: profileRow.favorite_game || 'valorant',
         });
@@ -195,13 +197,16 @@ export const EconomyProvider = ({ children }) => {
           setLastDailyClaim(profileRow.last_daily_claim);
         }
       } else {
+        const resolvedRole = userRow?.role === 'admin' ? 'admin' : 'user';
+        const initialBal = typeof userRow?.coin_balance === 'number' ? userRow.coin_balance : 0;
+        setCoinBalance(initialBal);
         setProfile({
           name: metaName,
           email: cleanEmail,
           avatarUrl: metaAvatar,
-          role: userRow?.role === 'admin' ? 'admin' : 'user',
+          role: resolvedRole,
           banned: false,
-          tier: 'Contender',
+          tier: resolvedRole === 'admin' ? 'Arena Admin' : 'Contender',
           bio: 'Competitive tactician & community bettor.',
           favoriteGame: 'valorant',
         });
@@ -209,21 +214,23 @@ export const EconomyProvider = ({ children }) => {
           id: uid,
           name: metaName,
           email: cleanEmail,
-          role: userRow?.role === 'admin' ? 'admin' : 'user',
+          role: resolvedRole,
           banned: false,
-          tier: 'Contender',
+          tier: resolvedRole === 'admin' ? 'Arena Admin' : 'Contender',
           bio: 'Competitive tactician & community bettor.',
           favorite_game: 'valorant',
-          coin_balance: 1250,
+          coin_balance: initialBal,
         });
-        await supabase.from('users').upsert({
-          id: uid,
-          email: cleanEmail,
-          username: metaName,
-          role: userRow?.role === 'admin' ? 'admin' : 'user',
-          status: 'active',
-          coin_balance: 1250,
-        });
+        if (!userRow) {
+          await supabase.from('users').upsert({
+            id: uid,
+            email: cleanEmail,
+            username: metaName,
+            role: resolvedRole,
+            status: 'active',
+            coin_balance: 0,
+          });
+        }
       }
     };
 
@@ -1003,22 +1010,22 @@ export const EconomyProvider = ({ children }) => {
       pushToast({
         type: 'warning',
         title: 'Already Claimed',
-        message: 'You already claimed today’s 250 Coin drop. Come back tomorrow!',
+        message: 'You already claimed today’s 80 Cron Coins drop. Come back tomorrow!',
       });
       return false;
     }
-    const nextBalance = coinBalance + 250;
+    const nextBalance = coinBalance + 80;
     setCoinBalance(nextBalance);
     setLastDailyClaim(today);
     localStorage.setItem('cb_daily_claim', today);
-    triggerDelta(250);
-    recordTransaction('bonus', 'Daily Community Coin Drop', 250);
+    triggerDelta(80);
+    recordTransaction('bonus', 'Daily Free 80 Cron Coins', 80);
     syncBalanceToSupabase(nextBalance, { last_daily_claim: today });
 
     pushToast({
       type: 'success',
-      title: '+250 Coins Claimed!',
-      message: 'Daily Arena Drop added to your wallet.',
+      title: '+80 Cron Coins Claimed!',
+      message: 'Free Cron Coins added to your wallet.',
     });
     return true;
   }, [lastDailyClaim, coinBalance, triggerDelta, recordTransaction, syncBalanceToSupabase, pushToast]);
@@ -1077,8 +1084,8 @@ export const EconomyProvider = ({ children }) => {
       const newStatus = type === 'wager' ? 'open' : 'live';
       const newStartsAt = startsAt || (type === 'wager' ? 'Open Challenge' : 'Starts in 15m');
       const newDesc = description?.trim() || 'Community-organized match wager.';
-      const parsedMin = Number(minBet) || 25;
-      const parsedMax = Number(maxBet) || 2500;
+      const parsedMin = Math.max(100, Number(minBet) || 100);
+      const parsedMax = Math.max(parsedMin, Number(maxBet) || 2500);
       const cleanLiveUrl = liveUrl?.trim() || '';
 
       const newBet = {
@@ -1231,11 +1238,12 @@ export const EconomyProvider = ({ children }) => {
       const targetBet = bets.find((b) => b.id === betId);
       if (!targetBet) return false;
 
-      if (amount < targetBet.minBet || amount > targetBet.maxBet) {
+      const minAllowed = Math.max(100, targetBet.minBet || 100);
+      if (amount < minAllowed || amount > targetBet.maxBet) {
         pushToast({
           type: 'error',
           title: 'Invalid Stake',
-          message: `Stake must be between ${targetBet.minBet} and ${targetBet.maxBet} coins.`,
+          message: `Stake must be between ${minAllowed} and ${targetBet.maxBet} Cron Coins.`,
         });
         return false;
       }
@@ -1243,8 +1251,8 @@ export const EconomyProvider = ({ children }) => {
       if (coinBalance < amount) {
         pushToast({
           type: 'error',
-          title: 'Insufficient Coins',
-          message: 'Top up in the Store or claim your Daily Drop.',
+          title: 'Insufficient Cron Coins',
+          message: 'Top up in the Store or claim your Free 80 Cron Coins.',
         });
         return false;
       }
@@ -1522,7 +1530,7 @@ export const EconomyProvider = ({ children }) => {
 
   // Admin: Add & Remove Users
   const adminAddUser = useCallback(
-    ({ name, email, role = 'user', coinBalance: initialCoins = 1250 }) => {
+    ({ name, email, role = 'user', coinBalance: initialCoins = 0 }) => {
       if (!name.trim() || !email.trim()) return;
       const uid = `user-${Date.now()}`;
       const newUser = {

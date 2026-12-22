@@ -30,6 +30,8 @@ const AdminPortal = () => {
   const {
     profile,
     loginAdmin,
+    loginWithOAuth,
+    authLoading,
     paymentRequests,
     verifyPaymentRequest,
     bets,
@@ -50,6 +52,8 @@ const AdminPortal = () => {
   } = useEconomy();
 
   const [tab, setTab] = useState('payments'); // 'payments' | 'matches' | 'events' | 'users' | 'notices'
+  const [paymentFilter, setPaymentFilter] = useState('all'); // 'all' | 'waiting for payment verification' | 'verified' | 'rejected'
+  const [selectedPaymentId, setSelectedPaymentId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [previewReceipt, setPreviewReceipt] = useState(null);
 
@@ -64,7 +68,7 @@ const AdminPortal = () => {
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserRole, setNewUserRole] = useState('user');
-  const [newUserCoins, setNewUserCoins] = useState(1250);
+  const [newUserCoins, setNewUserCoins] = useState(0);
 
   // Organize Match Form
   const [matchTitle, setMatchTitle] = useState('');
@@ -83,13 +87,30 @@ const AdminPortal = () => {
   const [evtDesc, setEvtDesc] = useState('');
 
   // Send Notice / Private Notification Form
-  const [notifMode, setNotifMode] = useState('global'); // 'global' | 'private'
+  const [notifMode, setNotifMode] = useState('global');
   const [notifTargetId, setNotifTargetId] = useState('');
   const [notifTitle, setNotifTitle] = useState('');
   const [notifMessage, setNotifMessage] = useState('');
 
   const selectableGames = SUPPORTED_GAMES.filter((g) => g.id !== 'all');
   const q = searchQuery.trim().toLowerCase();
+
+  const filteredPayments = useMemo(
+    () =>
+      paymentRequests.filter((r) => {
+        const matchesFilter = paymentFilter === 'all' || r.status === paymentFilter;
+        const matchesSearch =
+          !q ||
+          (r.playerName || '').toLowerCase().includes(q) ||
+          (r.referenceCode || '').toLowerCase().includes(q) ||
+          (r.senderBank || '').toLowerCase().includes(q);
+        return matchesFilter && matchesSearch;
+      }),
+    [paymentRequests, paymentFilter, q]
+  );
+
+  const selectedPayment =
+    filteredPayments.find((r) => r.id === selectedPaymentId) || filteredPayments[0] || null;
 
   const filteredMatches = useMemo(
     () =>
@@ -164,19 +185,19 @@ const AdminPortal = () => {
             boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.9)',
           }}
         >
-          <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+          <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
             <div
               style={{
                 width: '56px',
                 height: '56px',
                 margin: '0 auto 0.9rem',
                 borderRadius: '14px',
-                background: 'rgba(251, 191, 36, 0.12)',
-                border: '1px solid rgba(251, 191, 36, 0.45)',
+                background: 'rgba(16, 185, 129, 0.14)',
+                border: '1px solid rgba(16, 185, 129, 0.45)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'var(--color-gold)',
+                color: 'var(--color-emerald)',
               }}
             >
               <Shield size={26} />
@@ -207,7 +228,28 @@ const AdminPortal = () => {
             </div>
           )}
 
-          <form onSubmit={handleAdminLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <button
+            type="button"
+            disabled={authLoading}
+            onClick={() => loginWithOAuth('google')}
+            style={{
+              width: '100%',
+              padding: '0.85rem 1rem',
+              borderRadius: '8px',
+              border: '1px solid rgba(255,255,255,0.2)',
+              background: '#ffffff',
+              color: '#111827',
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+              fontSize: '0.92rem',
+              cursor: 'pointer',
+              marginBottom: '1.15rem',
+            }}
+          >
+            {authLoading ? 'Redirecting...' : 'Continue with Google (Admin Email)'}
+          </button>
+
+          <form onSubmit={handleAdminLogin} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
             <div>
               <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.3rem' }}>
                 <Mail size={13} /> Admin Email
@@ -257,12 +299,7 @@ const AdminPortal = () => {
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="btn btn-primary"
-              style={{ width: '100%', marginTop: '0.35rem' }}
-              disabled={loggingIn}
-            >
+            <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={loggingIn}>
               <Shield size={16} />
               {loggingIn ? 'Verifying Admin...' : 'Sign In to Admin Portal'}
             </button>
@@ -285,6 +322,7 @@ const AdminPortal = () => {
     });
     setNewUserName('');
     setNewUserEmail('');
+    setNewUserCoins(0);
   };
 
   const handleOrganizeMatch = (e) => {
@@ -296,7 +334,7 @@ const AdminPortal = () => {
       type: 'pool',
       sideA: matchSideA,
       sideB: matchSideB,
-      minBet: 25,
+      minBet: 100,
       maxBet: 2500,
       startsAt: matchStartsAt,
       liveUrl: matchLiveUrl,
@@ -353,146 +391,303 @@ const AdminPortal = () => {
     setNotifMessage('');
   };
 
+  const adminTabs = [
+    { id: 'payments', label: `Payments (${pendingCount})`, icon: Landmark },
+    { id: 'matches', label: `Matches (${filteredMatches.length})`, icon: Swords },
+    { id: 'events', label: `Events (${filteredEvents.length})`, icon: Calendar },
+    { id: 'users', label: `Users (${filteredUsers.length})`, icon: Users },
+    { id: 'notices', label: `Notifications (${notifications.length})`, icon: Bell },
+  ];
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      style={{ paddingTop: '1rem' }}
+      transition={{ duration: 0.3 }}
+      style={{
+        marginTop: '0.5rem',
+        borderRadius: '14px',
+        overflow: 'hidden',
+        boxShadow: '0 24px 60px -15px rgba(0, 0, 0, 0.7)',
+        border: '1px solid rgba(255, 255, 255, 0.12)',
+      }}
     >
-      {/* Header & Global Admin Search */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
+      {/* Top Emerald-Gold Admin Banner (matching attached screenshot) */}
+      <div
+        style={{
+          background: 'linear-gradient(125deg, #093529 0%, #144332 52%, #473d17 100%)',
+          padding: '2.5rem 2rem 2rem',
+          color: '#ffffff',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          flexWrap: 'wrap',
+          gap: '1.5rem',
+        }}
+      >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-gold)', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.4rem' }}>
-            <Shield size={16} /> COIN BATTLE ADMIN PORTAL
-          </div>
-          <h1 style={{ fontSize: 'clamp(1.8rem, 3.5vw, 2.5rem)', margin: 0 }}>
-            Verification & <span className="text-gradient">Operations</span>
+          <h1 style={{ fontSize: 'clamp(2.1rem, 4.5vw, 3.1rem)', fontWeight: 700, margin: '0 0 0.45rem', color: '#ffffff' }}>
+            Admin Portal
           </h1>
+          <p style={{ color: 'rgba(255, 255, 255, 0.85)', fontSize: '0.96rem', marginBottom: '0.85rem' }}>
+            Signed in as <strong>{profile.email || profile.name}</strong> (Admin)
+          </p>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.32rem 0.85rem',
+              borderRadius: '999px',
+              background: 'rgba(16, 185, 129, 0.16)',
+              border: '1px solid rgba(52, 211, 153, 0.4)',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              color: '#a7f3d0',
+            }}
+          >
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#34d399', boxShadow: '0 0 8px #34d399' }} />
+            1 admin online
+          </span>
         </div>
 
-        <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '360px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
+        {/* Search bar */}
+        <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: '340px' }}>
+          <Search size={16} style={{ position: 'absolute', left: '0.9rem', top: '50%', transform: 'translateY(-50%)', color: 'rgba(255,255,255,0.65)' }} />
           <input
-            className="cb-input"
             placeholder="Search matches, users, or events..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ paddingLeft: '2.5rem' }}
+            style={{
+              width: '100%',
+              padding: '0.7rem 0.95rem 0.7rem 2.45rem',
+              borderRadius: '8px',
+              border: '1px solid rgba(255,255,255,0.22)',
+              background: 'rgba(9, 28, 22, 0.55)',
+              color: '#ffffff',
+              fontFamily: 'var(--font-main)',
+              fontSize: '0.9rem',
+              outline: 'none',
+            }}
           />
         </div>
       </div>
 
-      {/* Tab Switcher */}
-      <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '1.75rem' }}>
-        <button className={`btn ${tab === 'payments' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('payments')}>
-          <Landmark size={16} /> Payments ({pendingCount})
-        </button>
-        <button className={`btn ${tab === 'matches' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('matches')}>
-          <Swords size={16} /> Matches ({filteredMatches.length})
-        </button>
-        <button className={`btn ${tab === 'events' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('events')}>
-          <Calendar size={16} /> Events ({filteredEvents.length})
-        </button>
-        <button className={`btn ${tab === 'users' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('users')}>
-          <Users size={16} /> Users ({filteredUsers.length})
-        </button>
-        <button className={`btn ${tab === 'notices' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('notices')}>
-          <Bell size={16} /> Notices ({notifications.length})
-        </button>
-      </div>
+      {/* Warm Cream Admin Workspace Body (matching attached screenshot) */}
+      <div style={{ background: '#f8f6ef', color: '#14261f', padding: '1.75rem 2rem 2.5rem', minHeight: '55vh' }}>
+        {/* Horizontal Underline Tabs */}
+        <div
+          style={{
+            display: 'flex',
+            gap: '1.5rem',
+            flexWrap: 'wrap',
+            borderBottom: '1px solid #e2ddd0',
+            marginBottom: '1.5rem',
+            paddingBottom: '0.1rem',
+          }}
+        >
+          {adminTabs.map((t) => {
+            const Icon = t.icon;
+            const active = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: active ? '2px solid #8a6d1b' : '2px solid transparent',
+                  padding: '0.55rem 0.15rem',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-main)',
+                  fontWeight: active ? 700 : 500,
+                  fontSize: '0.92rem',
+                  color: active ? '#0f291e' : '#5f6b65',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  marginBottom: '-1px',
+                }}
+              >
+                <Icon size={15} />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Tab 1: Bank Transfer Payment Verification Queue */}
-      {tab === 'payments' && (
-        <div className="glass-panel" style={{ padding: '1.75rem' }}>
-          <h3 style={{ margin: '0 0 1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Landmark size={19} className="text-gold" /> Bank Transfer Receipts Queue
-          </h3>
-
-          {paymentRequests.length === 0 ? (
-            <p className="text-text-muted">No payment requests submitted yet.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {paymentRequests.map((req) => {
-                const isWaiting = req.status === 'waiting for payment verification';
-                const isVerified = req.status === 'verified';
-                const statusCol = isVerified
-                  ? 'var(--color-emerald)'
-                  : isWaiting
-                  ? 'var(--color-gold)'
-                  : 'var(--color-rose)';
-
+        {/* Tab 1: Payments (Filter Pills + 2-Column Master-Detail like Screenshot) */}
+        {tab === 'payments' && (
+          <div>
+            <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'waiting for payment verification', label: 'Pending' },
+                { id: 'verified', label: 'Verified' },
+                { id: 'rejected', label: 'Rejected' },
+              ].map((pill) => {
+                const active = paymentFilter === pill.id;
                 return (
-                  <div
-                    key={req.id}
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setPaymentFilter(pill.id)}
                     style={{
-                      padding: '1.25rem',
-                      borderRadius: '10px',
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid var(--color-border)',
-                      borderLeft: `4px solid ${statusCol}`,
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '1rem',
+                      padding: '0.42rem 1rem',
+                      borderRadius: '999px',
+                      border: `1px solid ${active ? '#0d3b2e' : '#d8d2c5'}`,
+                      background: active ? '#0d3b2e' : '#ffffff',
+                      color: active ? '#ffffff' : '#32423b',
+                      fontWeight: 600,
+                      fontSize: '0.84rem',
+                      cursor: 'pointer',
                     }}
                   >
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: '1.05rem' }}>{req.playerName}</strong>
-                        <span className="font-mono text-gold" style={{ fontWeight: 700 }}>
-                          +{req.coinAmount.toLocaleString()} Coins
-                        </span>
-                        <span className="text-text-muted">({req.priceLabel})</span>
-                        <span
-                          style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            textTransform: 'uppercase',
-                            padding: '0.2rem 0.6rem',
-                            borderRadius: '999px',
-                            background: `${statusCol}1f`,
-                            color: statusCol,
-                          }}
-                        >
-                          {req.status}
-                        </span>
-                      </div>
-                      <div className="text-text-muted" style={{ fontSize: '0.84rem', marginTop: '0.35rem' }}>
-                        Ref: <strong className="font-mono text-cyan">{req.referenceCode}</strong> • Sender Bank: {req.senderBank} • File: {req.receiptName} • {req.createdAt}
-                      </div>
-                      {req.note && (
-                        <div className="text-text-muted" style={{ fontSize: '0.8rem', marginTop: '0.2rem' }}>
-                          Note: “{req.note}”
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1.5rem', alignItems: 'start' }}>
+              {/* Left List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {filteredPayments.length === 0 ? (
+                  <p style={{ color: '#5f6b65', fontSize: '0.92rem' }}>No payment requests in this filter.</p>
+                ) : (
+                  filteredPayments.map((req) => {
+                    const isSel = selectedPayment?.id === req.id;
+                    const isWaiting = req.status === 'waiting for payment verification';
+                    const isVerified = req.status === 'verified';
+                    return (
+                      <div
+                        key={req.id}
+                        onClick={() => setSelectedPaymentId(req.id)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === 'Enter' && setSelectedPaymentId(req.id)}
+                        style={{
+                          background: '#ffffff',
+                          borderRadius: '12px',
+                          padding: '1rem 1.15rem',
+                          border: `1px solid ${isSel ? '#0d3b2e' : '#e5e0d5'}`,
+                          boxShadow: isSel ? '0 8px 20px -8px rgba(13, 59, 46, 0.25)' : '0 2px 6px rgba(0,0,0,0.03)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
+                          <strong style={{ color: '#0f291e' }}>{req.playerName}</strong>
+                          <span
+                            style={{
+                              fontSize: '0.72rem',
+                              fontWeight: 700,
+                              textTransform: 'uppercase',
+                              padding: '0.18rem 0.55rem',
+                              borderRadius: '999px',
+                              background: isVerified ? '#dcfce7' : isWaiting ? '#fef3c7' : '#ffe4e6',
+                              color: isVerified ? '#166534' : isWaiting ? '#92400e' : '#9f1239',
+                            }}
+                          >
+                            {isWaiting ? 'Pending' : req.status}
+                          </span>
                         </div>
-                      )}
+                        <div style={{ fontSize: '0.84rem', color: '#4b5563' }}>
+                          +{req.coinAmount.toLocaleString()} Cron Coins • Ref: <strong className="font-mono">{req.referenceCode}</strong>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Right Detail Panel */}
+              <div
+                style={{
+                  background: '#ffffff',
+                  borderRadius: '14px',
+                  padding: '1.35rem',
+                  border: '1px solid #e5e0d5',
+                  boxShadow: '0 4px 14px rgba(0,0,0,0.04)',
+                }}
+              >
+                {!selectedPayment ? (
+                  <p style={{ color: '#5f6b65', fontSize: '0.92rem' }}>Select a payment receipt to inspect and verify.</p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #eee9de', paddingBottom: '0.75rem' }}>
+                      <div>
+                        <h3 style={{ margin: 0, color: '#0f291e' }}>{selectedPayment.playerName}</h3>
+                        <span style={{ fontSize: '0.82rem', color: '#5f6b65' }}>Ref: {selectedPayment.referenceCode} • {selectedPayment.createdAt}</span>
+                      </div>
+                      <strong className="font-mono" style={{ fontSize: '1.15rem', color: '#92400e' }}>
+                        +{selectedPayment.coinAmount.toLocaleString()} Cron
+                      </strong>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                      {req.receiptData && (
+                    <div style={{ fontSize: '0.88rem', color: '#374151', display: 'grid', gap: '0.35rem' }}>
+                      <div><strong>Package:</strong> {selectedPayment.packageName} ({selectedPayment.priceLabel})</div>
+                      <div><strong>Sender Bank:</strong> {selectedPayment.senderBank}</div>
+                      <div><strong>Receipt File:</strong> {selectedPayment.receiptName}</div>
+                      {selectedPayment.note && <div><strong>Note:</strong> {selectedPayment.note}</div>}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', paddingTop: '0.5rem' }}>
+                      {selectedPayment.receiptData && (
                         <button
-                          className="btn btn-ghost"
-                          style={{ padding: '0.5rem 0.9rem', fontSize: '0.82rem' }}
-                          onClick={() => setPreviewReceipt(req)}
+                          type="button"
+                          onClick={() => setPreviewReceipt(selectedPayment)}
+                          style={{
+                            padding: '0.55rem 1rem',
+                            borderRadius: '8px',
+                            border: '1px solid #d1d5db',
+                            background: '#f9fafb',
+                            color: '#111827',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.4rem',
+                          }}
                         >
                           <Eye size={15} /> View Receipt
                         </button>
                       )}
-
-                      {isWaiting && (
+                      {selectedPayment.status === 'waiting for payment verification' && (
                         <>
                           <button
-                            className="btn btn-primary"
-                            style={{ padding: '0.5rem 0.95rem', fontSize: '0.82rem' }}
-                            onClick={() => verifyPaymentRequest(req.id, true)}
+                            type="button"
+                            onClick={() => verifyPaymentRequest(selectedPayment.id, true)}
+                            style={{
+                              padding: '0.55rem 1rem',
+                              borderRadius: '8px',
+                              border: 'none',
+                              background: '#0d3b2e',
+                              color: '#ffffff',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.4rem',
+                            }}
                           >
-                            <CheckCircle2 size={15} /> Verify & Credit Coins
+                            <CheckCircle2 size={15} /> Verify & Credit Cron Coins
                           </button>
                           <button
-                            className="btn btn-ghost"
-                            style={{ padding: '0.5rem 0.9rem', fontSize: '0.82rem', color: 'var(--color-rose)' }}
-                            onClick={() => verifyPaymentRequest(req.id, false)}
+                            type="button"
+                            onClick={() => verifyPaymentRequest(selectedPayment.id, false)}
+                            style={{
+                              padding: '0.55rem 1rem',
+                              borderRadius: '8px',
+                              border: '1px solid #fecdd3',
+                              background: '#fff1f2',
+                              color: '#be123c',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.4rem',
+                            }}
                           >
                             <XCircle size={15} /> Reject
                           </button>
@@ -500,48 +695,45 @@ const AdminPortal = () => {
                       )}
                     </div>
                   </div>
-                );
-              })}
+                )}
+              </div>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
 
-      {/* Tab 2: Organize, Settle & Cancel Matches */}
-      {tab === 'matches' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <form onSubmit={handleOrganizeMatch} className="glass-panel" style={{ padding: '1.5rem' }}>
-            <h3 style={{ margin: '0 0 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <PlusCircle size={18} className="text-cyan" /> Organize Official Match (Notifies All Users)
-            </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
-              <input className="cb-input" placeholder="Match Title" value={matchTitle} onChange={(e) => setMatchTitle(e.target.value)} required />
-              <select className="cb-select" value={matchGame} onChange={(e) => setMatchGame(e.target.value)}>
-                {selectableGames.map((g) => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
-                ))}
-              </select>
-              <input className="cb-input" placeholder="Side A" value={matchSideA} onChange={(e) => setMatchSideA(e.target.value)} required />
-              <input className="cb-input" placeholder="Side B" value={matchSideB} onChange={(e) => setMatchSideB(e.target.value)} required />
-              <input className="cb-input" placeholder="Starts At (e.g. LIVE NOW)" value={matchStartsAt} onChange={(e) => setMatchStartsAt(e.target.value)} />
-              <input className="cb-input" type="url" placeholder="Live Link (YouTube/FB Live)" value={matchLiveUrl} onChange={(e) => setMatchLiveUrl(e.target.value)} />
-            </div>
-            <button type="submit" className="btn btn-primary">
-              <PlusCircle size={16} /> Publish Match & Notify All
-            </button>
-          </form>
+        {/* Tab 2: Matches */}
+        {tab === 'matches' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <form onSubmit={handleOrganizeMatch} style={{ background: '#ffffff', padding: '1.35rem', borderRadius: '12px', border: '1px solid #e5e0d5' }}>
+              <h3 style={{ margin: '0 0 1rem', color: '#0f291e', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <PlusCircle size={18} /> Organize Official Match (Min 100 Cron Coins • Notifies All Users)
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.7rem', marginBottom: '0.85rem' }}>
+                <input style={lightInputStyle} placeholder="Match Title" value={matchTitle} onChange={(e) => setMatchTitle(e.target.value)} required />
+                <select style={lightInputStyle} value={matchGame} onChange={(e) => setMatchGame(e.target.value)}>
+                  {selectableGames.map((g) => (
+                    <option key={g.id} value={g.id}>{g.name}</option>
+                  ))}
+                </select>
+                <input style={lightInputStyle} placeholder="Side A" value={matchSideA} onChange={(e) => setMatchSideA(e.target.value)} required />
+                <input style={lightInputStyle} placeholder="Side B" value={matchSideB} onChange={(e) => setMatchSideB(e.target.value)} required />
+                <input style={lightInputStyle} placeholder="Starts At" value={matchStartsAt} onChange={(e) => setMatchStartsAt(e.target.value)} />
+                <input style={lightInputStyle} type="url" placeholder="Live Link (YouTube/FB Live)" value={matchLiveUrl} onChange={(e) => setMatchLiveUrl(e.target.value)} />
+              </div>
+              <button type="submit" style={primaryAdminBtn}>
+                <PlusCircle size={15} /> Publish Match & Notify All
+              </button>
+            </form>
 
-          <div className="glass-panel" style={{ padding: '1.75rem' }}>
-            <h3 style={{ margin: '0 0 1.25rem' }}>Manage Matches</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {filteredMatches.map((b) => (
                 <div
                   key={b.id}
-                  className="match-card"
                   style={{
-                    padding: '1.15rem 1.35rem',
-                    background: 'rgba(255,255,255,0.03)',
-                    borderRadius: '8px',
+                    background: '#ffffff',
+                    padding: '1.1rem 1.25rem',
+                    borderRadius: '10px',
+                    border: '1px solid #e5e0d5',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -550,30 +742,26 @@ const AdminPortal = () => {
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{b.title}</div>
-                    <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>
-                      Status:{' '}
-                      <strong style={{ color: b.status === 'settled' ? 'var(--color-emerald)' : b.status === 'cancelled' ? 'var(--color-rose)' : 'var(--color-gold)' }}>
-                        {b.status.toUpperCase()}
-                      </strong>{' '}
-                      • {b.participants} Bettors • Host: {b.creator}
+                    <div style={{ fontWeight: 700, color: '#0f291e' }}>{b.title}</div>
+                    <div style={{ fontSize: '0.82rem', color: '#5f6b65' }}>
+                      Status: <strong>{b.status.toUpperCase()}</strong> • {b.participants} Bettors • Host: {b.creator}
                     </div>
                   </div>
 
                   {b.status === 'settled' || b.status === 'cancelled' ? (
-                    <span className="font-mono" style={{ fontWeight: 700, color: b.status === 'settled' ? 'var(--color-emerald)' : 'var(--color-rose)' }}>
+                    <span className="font-mono" style={{ fontWeight: 700, color: b.status === 'settled' ? '#166534' : '#be123c' }}>
                       {b.status.toUpperCase()}
                     </span>
                   ) : (
                     <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <button className="btn btn-outline" style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem' }} onClick={() => adminSettleBet(b.id, b.options[0].id)}>
+                      <button type="button" style={secondaryAdminBtn} onClick={() => adminSettleBet(b.id, b.options[0].id)}>
                         {b.options[0].label} Won
                       </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem', color: 'var(--color-cyan)' }} onClick={() => adminSettleBet(b.id, b.options[1].id)}>
+                      <button type="button" style={secondaryAdminBtn} onClick={() => adminSettleBet(b.id, b.options[1].id)}>
                         {b.options[1].label} Won
                       </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.45rem 0.8rem', fontSize: '0.8rem', color: 'var(--color-rose)' }} onClick={() => adminCancelBet(b.id)}>
-                        <Ban size={14} /> Cancel Match
+                      <button type="button" style={dangerAdminBtn} onClick={() => adminCancelBet(b.id)}>
+                        <Ban size={13} /> Cancel Match
                       </button>
                     </div>
                   )}
@@ -581,193 +769,182 @@ const AdminPortal = () => {
               ))}
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Tab 3: Organize & Cancel Events */}
-      {tab === 'events' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <form onSubmit={handleCreateEvent} className="glass-panel" style={{ padding: '1.5rem' }}>
-            <h3 style={{ margin: '0 0 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Calendar size={18} className="text-gold" /> Organize Community Event (Notifies All Users)
-            </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
-              <input className="cb-input" placeholder="Event Title" value={evtTitle} onChange={(e) => setEvtTitle(e.target.value)} required />
-              <select className="cb-select" value={evtGame} onChange={(e) => setEvtGame(e.target.value)}>
-                {selectableGames.map((g) => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
-                ))}
-              </select>
-              <input className="cb-input" placeholder="Date / Time" value={evtStartsAt} onChange={(e) => setEvtStartsAt(e.target.value)} />
-              <input className="cb-input font-mono" type="number" min={0} placeholder="Prize Pool" value={evtPrize} onChange={(e) => setEvtPrize(e.target.value)} />
-              <input className="cb-input" placeholder="Poster Image URL (optional)" value={evtPosterUrl} onChange={(e) => setEvtPosterUrl(e.target.value)} />
-            </div>
-            <textarea className="cb-textarea" rows={2} placeholder="Event rules & details..." value={evtDesc} onChange={(e) => setEvtDesc(e.target.value)} style={{ marginBottom: '0.75rem' }} />
-            <button type="submit" className="btn btn-primary">
-              <PlusCircle size={16} /> Publish Event & Notify All
-            </button>
-          </form>
+        {/* Tab 3: Events */}
+        {tab === 'events' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <form onSubmit={handleCreateEvent} style={{ background: '#ffffff', padding: '1.35rem', borderRadius: '12px', border: '1px solid #e5e0d5' }}>
+              <h3 style={{ margin: '0 0 1rem', color: '#0f291e', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Calendar size={18} /> Organize Community Event (Notifies All Users)
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.7rem', marginBottom: '0.7rem' }}>
+                <input style={lightInputStyle} placeholder="Event Title" value={evtTitle} onChange={(e) => setEvtTitle(e.target.value)} required />
+                <select style={lightInputStyle} value={evtGame} onChange={(e) => setEvtGame(e.target.value)}>
+                  {selectableGames.map((g) => (
+                    <option key={g.id} value={g.id}>{g.name}</option>
+                  ))}
+                </select>
+                <input style={lightInputStyle} placeholder="Date / Time" value={evtStartsAt} onChange={(e) => setEvtStartsAt(e.target.value)} />
+                <input style={lightInputStyle} type="number" min={0} placeholder="Prize Pool (Cron Coins)" value={evtPrize} onChange={(e) => setEvtPrize(e.target.value)} />
+                <input style={lightInputStyle} placeholder="Poster Image URL (optional)" value={evtPosterUrl} onChange={(e) => setEvtPosterUrl(e.target.value)} />
+              </div>
+              <textarea style={{ ...lightInputStyle, marginBottom: '0.75rem' }} rows={2} placeholder="Event rules & details..." value={evtDesc} onChange={(e) => setEvtDesc(e.target.value)} />
+              <button type="submit" style={primaryAdminBtn}>
+                <PlusCircle size={15} /> Publish Event & Notify All
+              </button>
+            </form>
 
-          <div className="glass-panel" style={{ padding: '1.75rem' }}>
-            <h3 style={{ margin: '0 0 1.25rem' }}>Active & Scheduled Events</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '1rem' }}>
               {filteredEvents.map((ev) => (
-                <div key={ev.id} className="glass-card-interactive" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                <div key={ev.id} style={{ background: '#ffffff', padding: '1.1rem', borderRadius: '12px', border: '1px solid #e5e0d5', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                   {ev.posterUrl && (
                     <img src={ev.posterUrl} alt={ev.title} style={{ width: '100%', height: '120px', objectFit: 'cover', borderRadius: '8px' }} />
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong style={{ fontSize: '1.02rem' }}>{ev.title}</strong>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: ev.status === 'cancelled' ? 'var(--color-rose)' : 'var(--color-emerald)' }}>
+                    <strong style={{ color: '#0f291e' }}>{ev.title}</strong>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: ev.status === 'cancelled' ? '#be123c' : '#166534' }}>
                       {ev.status}
                     </span>
                   </div>
-                  <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>{ev.startsAt} • Prize: {ev.prizePool.toLocaleString()} Coins</div>
-                  <p className="text-text-muted" style={{ fontSize: '0.84rem' }}>{ev.description}</p>
+                  <div style={{ fontSize: '0.82rem', color: '#5f6b65' }}>{ev.startsAt} • Prize: {ev.prizePool.toLocaleString()} Cron Coins</div>
+                  <p style={{ fontSize: '0.84rem', color: '#374151' }}>{ev.description}</p>
                   {ev.status !== 'cancelled' && (
-                    <button className="btn btn-ghost" style={{ marginTop: 'auto', color: 'var(--color-rose)', fontSize: '0.8rem' }} onClick={() => cancelEvent(ev.id)}>
-                      <Ban size={14} /> Cancel Event
+                    <button type="button" style={{ ...dangerAdminBtn, marginTop: 'auto', alignSelf: 'flex-start' }} onClick={() => cancelEvent(ev.id)}>
+                      <Ban size={13} /> Cancel Event
                     </button>
                   )}
                 </div>
               ))}
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Tab 4: Add, Remove & Manage Users */}
-      {tab === 'users' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <form onSubmit={handleAddUser} className="glass-panel" style={{ padding: '1.5rem' }}>
-            <h3 style={{ margin: '0 0 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <UserPlus size={18} className="text-cyan" /> Add User
-            </h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
-              <input className="cb-input" placeholder="Username" value={newUserName} onChange={(e) => setNewUserName(e.target.value)} required />
-              <input className="cb-input" type="email" placeholder="Email" value={newUserEmail} onChange={(e) => setNewUserEmail(e.target.value)} required />
-              <select className="cb-select" value={newUserRole} onChange={(e) => setNewUserRole(e.target.value)}>
-                <option value="user">Normal User</option>
-                <option value="admin">Admin</option>
-              </select>
-              <input className="cb-input font-mono" type="number" min={0} placeholder="Starting Coins" value={newUserCoins} onChange={(e) => setNewUserCoins(e.target.value)} />
+        {/* Tab 4: Users */}
+        {tab === 'users' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <form onSubmit={handleAddUser} style={{ background: '#ffffff', padding: '1.35rem', borderRadius: '12px', border: '1px solid #e5e0d5' }}>
+              <h3 style={{ margin: '0 0 1rem', color: '#0f291e', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <UserPlus size={18} /> Add User
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.7rem', marginBottom: '0.75rem' }}>
+                <input style={lightInputStyle} placeholder="Username" value={newUserName} onChange={(e) => setNewUserName(e.target.value)} required />
+                <input style={lightInputStyle} type="email" placeholder="Email" value={newUserEmail} onChange={(e) => setNewUserEmail(e.target.value)} required />
+                <select style={lightInputStyle} value={newUserRole} onChange={(e) => setNewUserRole(e.target.value)}>
+                  <option value="user">Normal User</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <input style={lightInputStyle} type="number" min={0} placeholder="Starting Cron Coins (0)" value={newUserCoins} onChange={(e) => setNewUserCoins(e.target.value)} />
+              </div>
+              <button type="submit" style={primaryAdminBtn}>
+                <UserPlus size={15} /> Add User
+              </button>
+            </form>
+
+            <div style={{ background: '#ffffff', padding: '1.25rem', borderRadius: '12px', border: '1px solid #e5e0d5', overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #e5e0d5', textAlign: 'left', color: '#5f6b65', fontSize: '0.82rem' }}>
+                    <th style={{ padding: '0.7rem' }}>Player</th>
+                    <th style={{ padding: '0.7rem' }}>Email</th>
+                    <th style={{ padding: '0.7rem' }}>Role</th>
+                    <th style={{ padding: '0.7rem' }}>Status</th>
+                    <th style={{ padding: '0.7rem' }}>Cron Coins</th>
+                    <th style={{ padding: '0.7rem' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredUsers.map((u) => {
+                    const userStatus = u.status || (u.banned ? 'banned' : 'active');
+                    return (
+                      <tr key={u.id} style={{ borderBottom: '1px solid #f1ede4' }}>
+                        <td style={{ padding: '0.75rem 0.7rem', fontWeight: 700 }}>{u.name}</td>
+                        <td style={{ padding: '0.75rem 0.7rem', fontSize: '0.84rem', color: '#5f6b65' }}>{u.email || '—'}</td>
+                        <td style={{ padding: '0.75rem 0.7rem', textTransform: 'uppercase', fontSize: '0.78rem', fontWeight: 700, color: u.role === 'admin' ? '#92400e' : '#4b5563' }}>
+                          {u.role || 'user'}
+                        </td>
+                        <td style={{ padding: '0.75rem 0.7rem', textTransform: 'uppercase', fontSize: '0.78rem', fontWeight: 700, color: userStatus === 'active' ? '#166534' : '#be123c' }}>
+                          {userStatus}
+                        </td>
+                        <td className="font-mono" style={{ padding: '0.75rem 0.7rem', fontWeight: 700, color: '#92400e' }}>
+                          <Coins size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
+                          {(u.coin_balance ?? 0).toLocaleString()}
+                        </td>
+                        <td style={{ padding: '0.75rem 0.7rem', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <button type="button" style={secondaryAdminBtn} onClick={() => adminAdjustCoins(u.id, 100)}>+100</button>
+                          <button type="button" style={secondaryAdminBtn} onClick={() => adminToggleBan(u.id)}>{u.banned ? 'Unban' : 'Ban'}</button>
+                          <button type="button" style={dangerAdminBtn} onClick={() => adminRemoveUser(u.id)}>
+                            <Trash2 size={13} /> Remove
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-            <button type="submit" className="btn btn-primary">
-              <UserPlus size={16} /> Add User
-            </button>
-          </form>
-
-          <div className="glass-panel" style={{ padding: '1.75rem', overflowX: 'auto' }}>
-            <h3 style={{ margin: '0 0 1.25rem' }}>Registered Users</h3>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--color-border)', textAlign: 'left', color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>
-                  <th style={{ padding: '0.75rem' }}>Player</th>
-                  <th style={{ padding: '0.75rem' }}>Email</th>
-                  <th style={{ padding: '0.75rem' }}>Role</th>
-                  <th style={{ padding: '0.75rem' }}>Status</th>
-                  <th style={{ padding: '0.75rem' }}>Balance</th>
-                  <th style={{ padding: '0.75rem' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((u) => {
-                  const userStatus = u.status || (u.banned ? 'banned' : 'active');
-                  const statusColor = userStatus === 'active' ? 'var(--color-emerald)' : 'var(--color-rose)';
-                  return (
-                    <tr key={u.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                      <td style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>{u.name}</td>
-                      <td className="text-text-muted" style={{ padding: '0.85rem 0.75rem', fontSize: '0.84rem' }}>{u.email || '—'}</td>
-                      <td style={{ padding: '0.85rem 0.75rem', textTransform: 'uppercase', fontSize: '0.8rem', color: u.role === 'admin' ? 'var(--color-gold)' : 'var(--color-text-muted)' }}>
-                        {u.role || 'user'}
-                      </td>
-                      <td style={{ padding: '0.85rem 0.75rem', textTransform: 'uppercase', fontSize: '0.78rem', fontWeight: 700, color: statusColor }}>
-                        {userStatus}
-                      </td>
-                      <td className="font-mono text-gold" style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>
-                        <Coins size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                        {(u.coin_balance ?? 0).toLocaleString()}
-                      </td>
-                      <td style={{ padding: '0.85rem 0.75rem', display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                        <button className="btn btn-outline" style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem' }} onClick={() => adminAdjustCoins(u.id, 100)}>
-                          +100
-                        </button>
-                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem', color: u.banned ? 'var(--color-emerald)' : 'var(--color-gold)' }} onClick={() => adminToggleBan(u.id)}>
-                          {u.banned ? 'Unban' : 'Ban'}
-                        </button>
-                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem', color: 'var(--color-rose)' }} onClick={() => adminRemoveUser(u.id)}>
-                          <Trash2 size={13} /> Remove
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Tab 5: Global Notices & Private Notifications */}
-      {tab === 'notices' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1.5rem' }}>
-          <form onSubmit={handleSendNotice} className="glass-panel" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Bell size={18} className="text-gold" /> Send Notice / Private Message
-            </h3>
+        {/* Tab 5: Notifications */}
+        {tab === 'notices' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1.5rem' }}>
+            <form onSubmit={handleSendNotice} style={{ background: '#ffffff', padding: '1.35rem', borderRadius: '12px', border: '1px solid #e5e0d5', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+              <h3 style={{ margin: 0, color: '#0f291e', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Bell size={18} /> Send Notice / Private Message
+              </h3>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
-              <button type="button" className={`btn ${notifMode === 'global' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setNotifMode('global')}>
-                All Users (Notice)
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                <button type="button" style={notifMode === 'global' ? primaryAdminBtn : secondaryAdminBtn} onClick={() => setNotifMode('global')}>
+                  All Users (Notice)
+                </button>
+                <button type="button" style={notifMode === 'private' ? primaryAdminBtn : secondaryAdminBtn} onClick={() => setNotifMode('private')}>
+                  Private User
+                </button>
+              </div>
+
+              {notifMode === 'private' && (
+                <select style={lightInputStyle} value={notifTargetId} onChange={(e) => setNotifTargetId(e.target.value)} required>
+                  <option value="">Select a player...</option>
+                  {allProfiles.map((u) => (
+                    <option key={u.id} value={u.id}>{u.name} ({u.email || u.role})</option>
+                  ))}
+                </select>
+              )}
+
+              <input style={lightInputStyle} placeholder="Notification Title" value={notifTitle} onChange={(e) => setNotifTitle(e.target.value)} required />
+              <textarea style={lightInputStyle} rows={3} placeholder="Write announcement or private message..." value={notifMessage} onChange={(e) => setNotifMessage(e.target.value)} required />
+              <button type="submit" style={primaryAdminBtn}>
+                <Send size={15} /> {notifMode === 'private' ? 'Send Private Notification' : 'Broadcast to All Users'}
               </button>
-              <button type="button" className={`btn ${notifMode === 'private' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setNotifMode('private')}>
-                Private User
-              </button>
-            </div>
+            </form>
 
-            {notifMode === 'private' && (
-              <select className="cb-select" value={notifTargetId} onChange={(e) => setNotifTargetId(e.target.value)} required>
-                <option value="">Select a player...</option>
-                {allProfiles.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} ({u.email || u.role})
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <input className="cb-input" placeholder="Notification Title" value={notifTitle} onChange={(e) => setNotifTitle(e.target.value)} required />
-            <textarea className="cb-textarea" rows={3} placeholder="Write announcement or private message..." value={notifMessage} onChange={(e) => setNotifMessage(e.target.value)} required />
-            <button type="submit" className="btn btn-primary">
-              <Send size={16} /> {notifMode === 'private' ? 'Send Private Notification' : 'Broadcast to All Users'}
-            </button>
-          </form>
-
-          <div className="glass-panel" style={{ padding: '1.75rem' }}>
-            <h3 style={{ margin: '0 0 1rem' }}>Sent Notifications Log</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', maxHeight: '380px', overflowY: 'auto' }}>
-              {notifications.map((n) => (
-                <div
-                  key={n.id}
-                  style={{
-                    padding: '0.85rem 1rem',
-                    borderRadius: '8px',
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid var(--color-border)',
-                    borderLeft: `3px solid ${n.type === 'private' ? 'var(--color-rose)' : 'var(--color-gold)'}`,
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '0.2rem' }}>
-                    <strong>{n.title}</strong>
-                    <span className="text-text-muted">{n.targetPlayerName}</span>
+            <div style={{ background: '#ffffff', padding: '1.35rem', borderRadius: '12px', border: '1px solid #e5e0d5' }}>
+              <h3 style={{ margin: '0 0 1rem', color: '#0f291e' }}>Sent Notifications Log</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', maxHeight: '360px', overflowY: 'auto' }}>
+                {notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    style={{
+                      padding: '0.8rem 0.95rem',
+                      borderRadius: '8px',
+                      background: '#faf8f2',
+                      border: '1px solid #e5e0d5',
+                      borderLeft: `4px solid ${n.type === 'private' ? '#be123c' : '#0d3b2e'}`,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', marginBottom: '0.2rem' }}>
+                      <strong style={{ color: '#0f291e' }}>{n.title}</strong>
+                      <span style={{ color: '#5f6b65', fontSize: '0.75rem' }}>{n.targetPlayerName}</span>
+                    </div>
+                    <div style={{ color: '#4b5563', fontSize: '0.8rem' }}>{n.message}</div>
                   </div>
-                  <div className="text-text-muted" style={{ fontSize: '0.8rem' }}>{n.message}</div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Receipt Image Preview Modal */}
       <AnimatePresence>
@@ -827,6 +1004,66 @@ const AdminPortal = () => {
       </AnimatePresence>
     </motion.div>
   );
+};
+
+const lightInputStyle = {
+  width: '100%',
+  padding: '0.68rem 0.85rem',
+  borderRadius: '8px',
+  border: '1px solid #d5cfc0',
+  background: '#faf8f3',
+  color: '#14261f',
+  fontFamily: 'var(--font-main)',
+  fontSize: '0.88rem',
+  outline: 'none',
+};
+
+const primaryAdminBtn = {
+  padding: '0.6rem 1.05rem',
+  borderRadius: '8px',
+  border: 'none',
+  background: '#0d3b2e',
+  color: '#ffffff',
+  fontFamily: 'var(--font-main)',
+  fontWeight: 600,
+  fontSize: '0.84rem',
+  cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '0.45rem',
+};
+
+const secondaryAdminBtn = {
+  padding: '0.45rem 0.8rem',
+  borderRadius: '8px',
+  border: '1px solid #d1d5db',
+  background: '#f9fafb',
+  color: '#14261f',
+  fontFamily: 'var(--font-main)',
+  fontWeight: 600,
+  fontSize: '0.8rem',
+  cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '0.35rem',
+};
+
+const dangerAdminBtn = {
+  padding: '0.45rem 0.8rem',
+  borderRadius: '8px',
+  border: '1px solid #fecdd3',
+  background: '#fff1f2',
+  color: '#be123c',
+  fontFamily: 'var(--font-main)',
+  fontWeight: 600,
+  fontSize: '0.8rem',
+  cursor: 'pointer',
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: '0.35rem',
 };
 
 export default AdminPortal;

@@ -28,7 +28,7 @@ const SpinningCoin = () => {
           <span className="coin-face front">
             <span className="coin-inner-ring">
               <span className="coin-monogram">CB</span>
-              <span className="coin-subtext">ARENA COIN</span>
+              <span className="coin-subtext">CRON COIN</span>
               <span className="coin-sheen" />
             </span>
           </span>

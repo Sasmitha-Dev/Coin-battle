@@ -39,14 +39,14 @@ const DiscordIcon = () => (
 );
 
 const AuthPage = () => {
-  const { isLoggedIn, loginWithOAuth, authError, authLoading } = useEconomy();
+  const { isLoggedIn, profile, loginWithOAuth, authError, authLoading } = useEconomy();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (isLoggedIn) {
-      navigate('/dashboard');
+      navigate(profile.role === 'admin' ? '/admin' : '/dashboard');
     }
-  }, [isLoggedIn, navigate]);
+  }, [isLoggedIn, profile.role, navigate]);
 
   return (
     <motion.div
@@ -117,7 +117,7 @@ const AuthPage = () => {
             {[
               { icon: Swords, color: 'var(--color-cyan)', title: 'Host & Join Wagers', desc: 'Create 1v1 or 5v5 community match pools.' },
               { icon: Landmark, color: 'var(--color-gold)', title: 'Verified Bank Top-Ups', desc: 'Upload transfer receipts with live verification status.' },
-              { icon: Trophy, color: 'var(--color-rose)', title: '1,250 Starter Coins', desc: 'New player accounts start ready to compete.' },
+              { icon: Trophy, color: 'var(--color-rose)', title: 'Claim 80 Free Cron Coins', desc: 'Fresh new accounts start at 0 — claim 80 free Cron Coins daily.' },
             ].map((item) => {
               const Icon = item.icon;
               return (

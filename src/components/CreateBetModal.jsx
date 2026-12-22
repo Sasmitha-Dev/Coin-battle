@@ -12,12 +12,12 @@ const CreateBetModal = ({ onClose }) => {
   const [type, setType] = useState('pool');
   const [sideA, setSideA] = useState('');
   const [sideB, setSideB] = useState('');
-  const [minBet, setMinBet] = useState(25);
+  const [minBet, setMinBet] = useState(100);
   const [maxBet, setMaxBet] = useState(1500);
   const [startsAt, setStartsAt] = useState('Starts in 15m');
   const [description, setDescription] = useState('');
   const [liveUrl, setLiveUrl] = useState('');
-  const [initialStake, setInitialStake] = useState(50);
+  const [initialStake, setInitialStake] = useState(0);
 
   const selectableGames = SUPPORTED_GAMES.filter((g) => g.id !== 'all');
 
@@ -232,7 +232,7 @@ const CreateBetModal = ({ onClose }) => {
               </label>
               <input
                 type="number"
-                min={5}
+                min={100}
                 className="cb-input font-mono"
                 value={minBet}
                 onChange={(e) => setMinBet(e.target.value)}

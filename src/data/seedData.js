@@ -18,7 +18,7 @@ export const INITIAL_BETS = [
     creator: 'VCT_Insider',
     startsAt: 'LIVE NOW',
     description: 'Best of 3 map series. Community pool settles automatically on final map win.',
-    minBet: 25,
+    minBet: 100,
     maxBet: 2500,
     participants: 142,
     options: [
@@ -59,7 +59,7 @@ export const INITIAL_BETS = [
     creator: 'RiftOracle',
     startsAt: 'Starts in 45m',
     description: 'Bo5 Grand Finals rematch. First Baron & series winner predictions open.',
-    minBet: 50,
+    minBet: 100,
     maxBet: 5000,
     participants: 316,
     options: [
@@ -79,7 +79,7 @@ export const INITIAL_BETS = [
     creator: 'BoostGod',
     startsAt: 'LIVE • Game 3/5',
     description: 'High-flying aerial 2v2 showdown. Winner takes 95% of community & player pool.',
-    minBet: 20,
+    minBet: 100,
     maxBet: 1500,
     participants: 64,
     options: [
@@ -97,7 +97,7 @@ export const INITIAL_BETS = [
     creator: 'WraithMain',
     startsAt: 'Starts in 20m',
     description: '3-game kill race between top ranked trios on World’s Edge.',
-    minBet: 50,
+    minBet: 100,
     maxBet: 2000,
     participants: 91,
     options: [
@@ -115,7 +115,7 @@ export const INITIAL_BETS = [
     creator: 'PixelBuildz',
     startsAt: 'Open Challenge',
     description: 'First to 7 rounds wins. Spectator stream linked in lobby.',
-    minBet: 25,
+    minBet: 100,
     maxBet: 500,
     participants: 12,
     options: [
@@ -126,51 +126,9 @@ export const INITIAL_BETS = [
   },
 ];
 
-export const INITIAL_USER_BETS = [
-  {
-    id: 'ub-1',
-    betId: 'bet-101',
-    title: 'VCT Americas: Sentinels vs Cloud9',
-    game: 'valorant',
-    optionId: 'opt-a',
-    optionLabel: 'Sentinels',
-    stake: 150,
-    potentialPayout: 241,
-    status: 'active', // 'active' | 'won' | 'lost'
-    placedAt: '15m ago',
-  },
-  {
-    id: 'ub-2',
-    betId: 'hist-1',
-    title: 'CS2 Major Qualifier: NaVi vs FaZe',
-    game: 'cs2',
-    optionId: 'opt-a',
-    optionLabel: 'NaVi',
-    stake: 200,
-    potentialPayout: 380,
-    status: 'won',
-    placedAt: '2h ago',
-  },
-  {
-    id: 'ub-3',
-    betId: 'hist-2',
-    title: 'Rocket League 1v1 Invitational',
-    game: 'rocket-league',
-    optionId: 'opt-b',
-    optionLabel: 'zen',
-    stake: 100,
-    potentialPayout: 190,
-    status: 'lost',
-    placedAt: '1d ago',
-  },
-];
+export const INITIAL_USER_BETS = [];
 
-export const INITIAL_TRANSACTIONS = [
-  { id: 'tx-1', type: 'bet_placed', label: 'Bet on Sentinels (VCT Americas)', amount: -150, time: '15m ago' },
-  { id: 'tx-2', type: 'bet_won', label: 'Won CS2 Major Qualifier', amount: +380, time: '2h ago' },
-  { id: 'tx-3', type: 'bet_placed', label: 'Bet on NaVi (CS2 Major)', amount: -200, time: '3h ago' },
-  { id: 'tx-4', type: 'deposit', label: 'Starter Welcome Bonus', amount: +1000, time: '1d ago' },
-];
+export const INITIAL_TRANSACTIONS = [];
 
 export const INITIAL_COMMUNITY_FEED = [
   {

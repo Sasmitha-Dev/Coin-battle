@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -21,6 +21,12 @@ import AnimatedCounter from '../components/AnimatedCounter';
 const Dashboard = () => {
   const { coinBalance, profile, updateProfile, userBets, resolveUserBet, transactions } = useEconomy();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (profile.role === 'admin') {
+      navigate('/admin', { replace: true });
+    }
+  }, [profile.role, navigate]);
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftBio, setDraftBio] = useState(profile.bio);

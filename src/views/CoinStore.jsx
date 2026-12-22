@@ -104,10 +104,10 @@ const CoinStore = () => {
     >
       <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
         <h1 className="text-gradient" style={{ fontSize: 'clamp(2rem, 4vw, 2.8rem)', marginBottom: '0.6rem' }}>
-          Coin Store & Bank Top-Up
+          Cron Coin Store & Bank Top-Up
         </h1>
         <p className="text-text-muted" style={{ fontSize: '1rem', maxWidth: '600px', margin: '0 auto 1.5rem' }}>
-          Select a coin package, transfer directly to our bank account, and upload your receipt for Admin verification.
+          Select a Cron Coin package, transfer directly to our bank account, and upload your receipt for Admin verification.
         </p>
 
         {/* Daily Free Drop Banner */}
@@ -130,9 +130,9 @@ const CoinStore = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', textAlign: 'left' }}>
             <Gift className="text-emerald" size={24} />
             <div>
-              <div style={{ fontWeight: 700 }}>Daily Community Coin Drop</div>
+              <div style={{ fontWeight: 700 }}>Daily Free Cron Coins</div>
               <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>
-                Claim +250 free coins every day to keep betting.
+                Claim +80 free Cron Coins every day to start betting.
               </div>
             </div>
           </div>
@@ -142,7 +142,7 @@ const CoinStore = () => {
             disabled={!canClaimDaily}
             style={{ borderColor: 'var(--color-emerald)', color: 'var(--color-emerald)' }}
           >
-            {canClaimDaily ? 'Claim +250 Free' : 'Claimed Today'}
+            {canClaimDaily ? 'Claim +80 Free' : 'Claimed Today'}
           </button>
         </motion.div>
       </div>
