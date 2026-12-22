@@ -74,10 +74,9 @@ const AdminPortal = () => {
   const [authError, setAuthError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
-  // Add User Form
+  // Add User Form (normal users only; admins are added from Supabase database)
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
-  const [newUserRole, setNewUserRole] = useState('user');
   const [newUserCoins, setNewUserCoins] = useState(0);
 
   // Organize Match Form
@@ -327,7 +326,6 @@ const AdminPortal = () => {
     adminAddUser({
       name: newUserName,
       email: newUserEmail,
-      role: newUserRole,
       coinBalance: newUserCoins,
     });
     setNewUserName('');
@@ -809,11 +807,7 @@ const AdminPortal = () => {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
               <input className="cb-input" placeholder="Username" value={newUserName} onChange={(e) => setNewUserName(e.target.value)} required />
               <input className="cb-input" type="email" placeholder="Email" value={newUserEmail} onChange={(e) => setNewUserEmail(e.target.value)} required />
-              <select className="cb-select" value={newUserRole} onChange={(e) => setNewUserRole(e.target.value)}>
-                <option value="user">Normal User</option>
-                <option value="admin">Admin</option>
-              </select>
-              <input className="cb-input font-mono" type="number" min={0} placeholder="Starting Cron Coins (0)" value={newUserCoins} onChange={(e) => setNewUserCoins(e.target.value)} />
+              <input className="cb-input font-mono" type="number" min={0} placeholder="Starting Free Cron Coins (0)" value={newUserCoins} onChange={(e) => setNewUserCoins(e.target.value)} />
             </div>
             <button type="submit" className="btn btn-primary">
               <UserPlus size={16} /> Add User

@@ -1798,10 +1798,11 @@ export const EconomyProvider = ({ children }) => {
     setReadNotificationIds(notifications.map((n) => n.id));
   }, [notifications]);
 
-  // Admin: Add & Remove Users
+  // Admin: Add & Remove Users (always creates normal 'user'; admins can only be added in Supabase DB)
   const adminAddUser = useCallback(
-    ({ name, email, role = 'user', coinBalance: initialCoins = 0 }) => {
+    ({ name, email, coinBalance: initialCoins = 0 }) => {
       if (!name.trim() || !email.trim()) return;
+      const role = 'user';
       const uid = `user-${Date.now()}`;
       const newUser = {
         id: uid,
