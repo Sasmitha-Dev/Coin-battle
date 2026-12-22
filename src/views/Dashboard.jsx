@@ -65,9 +65,14 @@ const Dashboard = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
+                  overflow: 'hidden',
                 }}
               >
-                <User size={30} className="text-cyan" />
+                {profile.avatarUrl ? (
+                  <img src={profile.avatarUrl} alt={profile.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                ) : (
+                  <User size={30} className="text-cyan" />
+                )}
               </div>
               <div>
                 <h2 style={{ margin: 0, fontSize: '1.4rem' }}>{profile.name}</h2>

@@ -82,6 +82,7 @@ export const EconomyProvider = ({ children }) => {
     loadStorage('cb_profile', {
       name: 'Player_One',
       email: '',
+      avatarUrl: '',
       role: 'user', // 'user' | 'admin'
       banned: false,
       tier: 'Pro Tier',
@@ -140,6 +141,8 @@ export const EconomyProvider = ({ children }) => {
   );
   const [toasts, setToasts] = useState([]);
   const [authPrompt, setAuthPrompt] = useState(null);
+  const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
 
   // Sync from Supabase on mount
   useEffect(() => {
@@ -147,28 +150,120 @@ export const EconomyProvider = ({ children }) => {
 
     let cancelled = false;
 
+    const applyAuthUser = async (authUser) => {
+      if (!authUser || cancelled) return;
+      const uid = authUser.id;
+      const meta = authUser.user_metadata || {};
+      const metaName =
+        meta.full_name ||
+        meta.name ||
+        meta.user_name ||
+        meta.preferred_username ||
+        authUser.email?.split('@')[0] ||
+        'Player_One';
+      const metaAvatar = meta.avatar_url || meta.picture || '';
+      const cleanEmail = (authUser.email || '').toLowerCase();
+
+      setPlayerId(uid);
+      localStorage.setItem('cb_player_id', uid);
+      setIsLoggedIn(true);
+      localStorage.setItem('cb_logged_in', 'true');
+
+      const [{ data: profileRow, error: profileErr }, { data: userRow }] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
+        supabase.from('users').select('*').eq('id', uid).maybeSingle(),
+      ]);
+
+      if (cancelled) return;
+
+      if (!profileErr && profileRow) {
+        const resolvedRole = userRow?.role === 'admin' || profileRow.role === 'admin' ? 'admin' : 'user';
+        setProfile({
+          name: profileRow.name || metaName,
+          email: profileRow.email || cleanEmail,
+          avatarUrl: metaAvatar,
+          role: resolvedRole,
+          banned: Boolean(profileRow.banned),
+          tier: profileRow.tier || 'Pro Tier',
+          bio: profileRow.bio || 'Competitive tactician & community bettor.',
+          favoriteGame: profileRow.favorite_game || 'valorant',
+        });
+        if (typeof profileRow.coin_balance === 'number') {
+          setCoinBalance(profileRow.coin_balance);
+        }
+        if (profileRow.last_daily_claim) {
+          setLastDailyClaim(profileRow.last_daily_claim);
+        }
+      } else {
+        setProfile({
+          name: metaName,
+          email: cleanEmail,
+          avatarUrl: metaAvatar,
+          role: userRow?.role === 'admin' ? 'admin' : 'user',
+          banned: false,
+          tier: 'Contender',
+          bio: 'Competitive tactician & community bettor.',
+          favoriteGame: 'valorant',
+        });
+        await supabase.from('profiles').upsert({
+          id: uid,
+          name: metaName,
+          email: cleanEmail,
+          role: userRow?.role === 'admin' ? 'admin' : 'user',
+          banned: false,
+          tier: 'Contender',
+          bio: 'Competitive tactician & community bettor.',
+          favorite_game: 'valorant',
+          coin_balance: 1250,
+        });
+        await supabase.from('users').upsert({
+          id: uid,
+          email: cleanEmail,
+          username: metaName,
+          role: userRow?.role === 'admin' ? 'admin' : 'user',
+          status: 'active',
+          coin_balance: 1250,
+        });
+      }
+    };
+
     const hydrateFromSupabase = async () => {
       try {
-        // Check active Supabase auth session
-        const { data: authData } = await supabase.auth.getUser();
-        const activeId = authData?.user?.id || playerId;
-        if (authData?.user && !cancelled) {
-          setPlayerId(authData.user.id);
-          localStorage.setItem('cb_player_id', authData.user.id);
-          setIsLoggedIn(true);
-          localStorage.setItem('cb_logged_in', 'true');
+        // Check URL for OAuth redirect errors
+        const urlParams = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const oauthErr =
+          urlParams.get('error_description') ||
+          hashParams.get('error_description') ||
+          urlParams.get('error') ||
+          hashParams.get('error');
+        if (oauthErr && !cancelled) {
+          const decoded = decodeURIComponent(oauthErr.replace(/\+/g, ' '));
+          setAuthError(decoded);
+          pushToast({ type: 'error', title: 'Sign-In Failed', message: decoded });
         }
 
-        // 1. Current Profile
-        const { data: profileRow, error: profileErr } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', activeId)
-          .maybeSingle();
+        // Load active session (handles OAuth redirect)
+        const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
+        if (sessionErr && !cancelled) {
+          setAuthError(sessionErr.message);
+        }
+        const activeUser = sessionData?.session?.user || null;
+        const activeId = activeUser?.id || playerId;
 
-        if (!profileErr && !cancelled) {
-          if (profileRow) {
-            setProfile({
+        if (activeUser) {
+          await applyAuthUser(activeUser);
+        } else {
+          // Load existing anonymous/local profile if present
+          const { data: profileRow, error: profileErr } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', activeId)
+            .maybeSingle();
+
+          if (!profileErr && profileRow && !cancelled) {
+            setProfile((prev) => ({
+              ...prev,
               name: profileRow.name,
               email: profileRow.email || '',
               role: profileRow.role || 'user',
@@ -176,24 +271,11 @@ export const EconomyProvider = ({ children }) => {
               tier: profileRow.tier,
               bio: profileRow.bio,
               favoriteGame: profileRow.favorite_game || 'valorant',
-            });
+            }));
             setCoinBalance(profileRow.coin_balance);
             if (profileRow.last_daily_claim) {
               setLastDailyClaim(profileRow.last_daily_claim);
             }
-          } else {
-            await supabase.from('profiles').upsert({
-              id: activeId,
-              name: profile.name,
-              email: profile.email || '',
-              role: profile.role || 'user',
-              banned: false,
-              tier: profile.tier,
-              bio: profile.bio,
-              favorite_game: profile.favoriteGame || 'valorant',
-              coin_balance: coinBalance,
-              last_daily_claim: lastDailyClaim,
-            });
           }
         }
 
@@ -312,8 +394,21 @@ export const EconomyProvider = ({ children }) => {
     };
 
     hydrateFromSupabase();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (cancelled) return;
+      if (event === 'SIGNED_IN' && session?.user) {
+        await applyAuthUser(session.user);
+      } else if (event === 'SIGNED_OUT') {
+        setIsLoggedIn(false);
+        localStorage.setItem('cb_logged_in', 'false');
+        setProfile((prev) => ({ ...prev, role: 'user', avatarUrl: '' }));
+      }
+    });
+
     return () => {
       cancelled = true;
+      authListener?.subscription?.unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -571,6 +666,40 @@ export const EconomyProvider = ({ children }) => {
     [pushToast]
   );
 
+  const loginWithOAuth = useCallback(
+    async (provider) => {
+      setAuthError('');
+      if (!supabase) {
+        const msg = 'Supabase is not configured. Check your environment variables.';
+        setAuthError(msg);
+        pushToast({ type: 'error', title: 'Auth Unavailable', message: msg });
+        return { ok: false, error: msg };
+      }
+
+      setAuthLoading(true);
+      try {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider,
+          options: { redirectTo: window.location.origin },
+        });
+        if (error) {
+          setAuthError(error.message);
+          pushToast({ type: 'error', title: 'OAuth Sign-In Failed', message: error.message });
+          return { ok: false, error: error.message };
+        }
+        return { ok: true };
+      } catch (err) {
+        const msg = err?.message || 'Unexpected OAuth error.';
+        setAuthError(msg);
+        pushToast({ type: 'error', title: 'OAuth Sign-In Failed', message: msg });
+        return { ok: false, error: msg };
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [pushToast]
+  );
+
   const signupUser = useCallback(
     async ({ username, email, password }) => {
       const cleanEmail = email.trim().toLowerCase();
@@ -628,7 +757,7 @@ export const EconomyProvider = ({ children }) => {
     }
     setIsLoggedIn(false);
     localStorage.setItem('cb_logged_in', 'false');
-    setProfile((prev) => ({ ...prev, role: 'user' }));
+    setProfile((prev) => ({ ...prev, role: 'user', avatarUrl: '' }));
     pushToast({ type: 'info', title: 'Signed Out', message: 'You have been logged out.' });
   }, [pushToast]);
 
@@ -1801,6 +1930,10 @@ export const EconomyProvider = ({ children }) => {
         isLoggedIn,
         loginUser,
         loginAdmin,
+        loginWithOAuth,
+        authError,
+        setAuthError,
+        authLoading,
         signupUser,
         logoutUser,
         coinBalance,

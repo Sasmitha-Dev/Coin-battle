@@ -96,15 +96,15 @@ const AuthRequiredModal = () => {
               type="button"
               className="btn btn-primary"
               style={{ width: '100%' }}
-              onClick={() => closeAndGo('/login?mode=signup')}
+              onClick={() => closeAndGo('/login')}
             >
-              <UserPlus size={17} /> Register First (Create Account)
+              <UserPlus size={17} /> Register / Continue with Google or Discord
             </button>
             <button
               type="button"
               className="btn btn-outline"
               style={{ width: '100%' }}
-              onClick={() => closeAndGo('/login?mode=login')}
+              onClick={() => closeAndGo('/login')}
             >
               <LogIn size={17} /> I Already Have an Account — Log In
             </button>

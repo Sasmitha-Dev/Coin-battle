@@ -258,14 +258,63 @@ const Navigation = () => {
         </div>
 
         {isLoggedIn ? (
-          <button
-            className="btn btn-ghost nav-auth-btn"
-            style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem' }}
-            onClick={logoutUser}
-            title="Log out"
-          >
-            <LogOut size={15} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <div
+              onClick={() => navigate('/dashboard')}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === 'Enter' && navigate('/dashboard')}
+              title={`Signed in as ${profile.name}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                padding: '0.25rem 0.65rem 0.25rem 0.25rem',
+                borderRadius: '999px',
+                background: 'rgba(255, 255, 255, 0.06)',
+                border: '1px solid var(--color-border)',
+                cursor: 'pointer',
+              }}
+            >
+              {profile.avatarUrl ? (
+                <img
+                  src={profile.avatarUrl}
+                  alt={profile.name}
+                  style={{ width: '26px', height: '26px', borderRadius: '50%', objectFit: 'cover' }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: '26px',
+                    height: '26px',
+                    borderRadius: '50%',
+                    background: 'rgba(251, 191, 36, 0.2)',
+                    color: 'var(--color-gold)',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {profile.name.slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <span className="daily-btn-text" style={{ fontSize: '0.8rem', fontWeight: 600, maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {profile.name}
+              </span>
+            </div>
+
+            <button
+              className="btn btn-ghost nav-auth-btn"
+              style={{ padding: '0.45rem 0.65rem', fontSize: '0.78rem' }}
+              onClick={logoutUser}
+              title="Log out"
+              aria-label="Log out"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
         ) : (
           <button
             className="btn btn-primary nav-auth-btn"
