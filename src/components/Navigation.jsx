@@ -222,7 +222,7 @@ const Navigation = () => {
           whileTap={{ scale: 0.96 }}
           onClick={claimDailyBonus}
           className={`daily-btn ${canClaimDaily ? 'available' : 'claimed'}`}
-          title={canClaimDaily ? 'Claim +80 Free Cron Coins' : 'Daily Drop Claimed'}
+          title={canClaimDaily ? 'Claim +80 Free Welcome Cron Coins (Once per account)' : 'Welcome Bonus Claimed'}
         >
           <Gift size={15} />
           <span className="daily-btn-text">{canClaimDaily ? 'Free +80' : 'Claimed'}</span>

@@ -130,9 +130,9 @@ const CoinStore = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', textAlign: 'left' }}>
             <Gift className="text-emerald" size={24} />
             <div>
-              <div style={{ fontWeight: 700 }}>Daily Free Cron Coins</div>
+              <div style={{ fontWeight: 700 }}>Welcome Bonus: 80 Free Cron Coins</div>
               <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>
-                Claim +80 free Cron Coins every day to start betting.
+                One-time starter reward per registered account.
               </div>
             </div>
           </div>
@@ -142,7 +142,7 @@ const CoinStore = () => {
             disabled={!canClaimDaily}
             style={{ borderColor: 'var(--color-emerald)', color: 'var(--color-emerald)' }}
           >
-            {canClaimDaily ? 'Claim +80 Free' : 'Claimed Today'}
+            {canClaimDaily ? 'Claim +80 Free' : 'Already Claimed'}
           </button>
         </motion.div>
       </div>

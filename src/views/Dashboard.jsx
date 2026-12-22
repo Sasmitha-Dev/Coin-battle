@@ -14,12 +14,14 @@ import {
   Coins,
   Clock,
   Shield,
+  Copy,
+  Gift,
 } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
 import AnimatedCounter from '../components/AnimatedCounter';
 
 const Dashboard = () => {
-  const { coinBalance, profile, updateProfile, userBets, resolveUserBet, transactions } = useEconomy();
+  const { coinBalance, profile, updateProfile, userBets, resolveUserBet, transactions, redeemReferralCode, pushToast } = useEconomy();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -30,6 +32,8 @@ const Dashboard = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftBio, setDraftBio] = useState(profile.bio);
+  const [referralInput, setReferralInput] = useState('');
+  const [redeemingRef, setRedeemingRef] = useState(false);
 
   const settledBets = userBets.filter((b) => b.status !== 'active');
   const wonBets = userBets.filter((b) => b.status === 'won');
@@ -236,6 +240,92 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Referral Program Card (+20 Cron Coins Each, 1 per user) */}
+      <div className="glass-panel" style={{ padding: '1.75rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem', alignItems: 'center' }}>
+        <div>
+          <h3 style={{ margin: '0 0 0.4rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Gift size={19} className="text-gold" /> Referral Rewards (+20 Cron Coins Each)
+          </h3>
+          <p className="text-text-muted" style={{ fontSize: '0.86rem', marginBottom: '0.85rem' }}>
+            Share your Referral ID with friends. When they enter it, you both receive <strong>+20 Cron Coins</strong> (limit 1 referral per user).
+          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <div
+              className="font-mono text-gold"
+              style={{
+                padding: '0.5rem 0.9rem',
+                borderRadius: '8px',
+                background: 'rgba(251, 191, 36, 0.1)',
+                border: '1px solid rgba(251, 191, 36, 0.35)',
+                fontWeight: 700,
+                fontSize: '0.98rem',
+              }}
+            >
+              {profile.referralCode || 'Sign in for ID'}
+            </div>
+            {profile.referralCode && (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ padding: '0.48rem 0.85rem', fontSize: '0.8rem' }}
+                onClick={() => {
+                  navigator.clipboard?.writeText(profile.referralCode);
+                  pushToast({ type: 'info', title: 'Copied!', message: `Referral ID ${profile.referralCode} copied.` });
+                }}
+              >
+                <Copy size={14} /> Copy ID
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div>
+          {profile.referredBy ? (
+            <div
+              style={{
+                padding: '1rem 1.2rem',
+                borderRadius: '10px',
+                background: 'rgba(16, 185, 129, 0.1)',
+                border: '1px solid rgba(16, 185, 129, 0.35)',
+                color: 'var(--color-emerald)',
+                fontSize: '0.9rem',
+                fontWeight: 600,
+              }}
+            >
+              Referral Redeemed: <strong className="font-mono">{profile.referredBy}</strong> (+20 Cron Coins credited)
+            </div>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setRedeemingRef(true);
+                const res = await redeemReferralCode(referralInput);
+                if (res?.ok) setReferralInput('');
+                setRedeemingRef(false);
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}
+            >
+              <label style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
+                Have a friend’s Referral ID? Enter it once for +20 Cron Coins:
+              </label>
+              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <input
+                  className="cb-input font-mono"
+                  placeholder="e.g. CB-A1B2C3"
+                  value={referralInput}
+                  onChange={(e) => setReferralInput(e.target.value)}
+                  style={{ flex: '1 1 160px', textTransform: 'uppercase' }}
+                  required
+                />
+                <button type="submit" className="btn btn-primary" disabled={redeemingRef || !referralInput.trim()}>
+                  {redeemingRef ? 'Applying...' : 'Apply (+20 Cron)'}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
 

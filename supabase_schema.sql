@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS public.users (
   role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'banned')),
   coin_balance INTEGER NOT NULL DEFAULT 0,
+  referral_code TEXT UNIQUE,
+  referred_by TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -28,13 +30,19 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   favorite_game TEXT NOT NULL DEFAULT 'valorant',
   coin_balance INTEGER NOT NULL DEFAULT 0,
   last_daily_claim TEXT,
+  referral_code TEXT UNIQUE,
+  referred_by TEXT,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS referral_code TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS referred_by TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS email TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS referral_code TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS referred_by TEXT;
 
 -- Auto-create rows in public.users and public.profiles when a user signs up in Supabase Auth
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
@@ -45,15 +53,17 @@ SET search_path = public
 AS $$
 DECLARE
   v_name TEXT;
+  v_ref TEXT;
 BEGIN
-  v_name := COALESCE(NEW.raw_user_meta_data->>'username', split_part(NEW.email, '@', 1), 'Player_One');
+  v_name := COALESCE(NEW.raw_user_meta_data->>'username', NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1), 'Player_One');
+  v_ref := 'CB-' || upper(left(NEW.id::text, 6));
 
-  INSERT INTO public.users (id, email, username, role, status, coin_balance)
-  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', 0)
+  INSERT INTO public.users (id, email, username, role, status, coin_balance, referral_code)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', 0, v_ref)
   ON CONFLICT (id) DO NOTHING;
 
-  INSERT INTO public.profiles (id, email, name, role, status, banned, tier, coin_balance)
-  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', false, 'Contender', 0)
+  INSERT INTO public.profiles (id, email, name, role, status, banned, tier, coin_balance, referral_code)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', false, 'Contender', 0, v_ref)
   ON CONFLICT (id) DO NOTHING;
 
   RETURN NEW;
