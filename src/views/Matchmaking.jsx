@@ -3,13 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, PlusCircle, Users, MessageSquare, Coins, Swords, Zap } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useEconomy } from '../context/useEconomy';
-import { SUPPORTED_GAMES } from '../data/seedData';
 import CreateBetModal from '../components/CreateBetModal';
 import BetSlipModal from '../components/BetSlipModal';
 import GameIcon from '../components/GameIcon';
 
 const Matchmaking = () => {
-  const { bets, requireAuth } = useEconomy();
+  const { bets, games, requireAuth } = useEconomy();
   const navigate = useNavigate();
 
   const [selectedGame, setSelectedGame] = useState('all');
@@ -119,7 +118,7 @@ const Matchmaking = () => {
 
         {/* Game Filter Pills */}
         <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.2rem' }}>
-          {SUPPORTED_GAMES.map((g) => {
+          {games.map((g) => {
             const active = selectedGame === g.id;
             return (
               <button
@@ -166,7 +165,7 @@ const Matchmaking = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: '1.35rem' }}>
           <AnimatePresence mode="popLayout">
             {filteredBets.map((bet, index) => {
-              const gameMeta = SUPPORTED_GAMES.find((g) => g.id === bet.game) || SUPPORTED_GAMES[0];
+              const gameMeta = games.find((g) => g.id === bet.game) || games[0];
               const totalPool = bet.options.reduce((s, o) => s + o.pool, 0);
               const optA = bet.options[0];
               const optB = bet.options[1];

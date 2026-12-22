@@ -22,9 +22,9 @@ import {
   PlusCircle,
   Send,
   Ban,
+  Gamepad2,
 } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
-import { SUPPORTED_GAMES } from '../data/seedData';
 
 const AdminPortal = () => {
   const {
@@ -46,6 +46,8 @@ const AdminPortal = () => {
     adminResetFreeCoins,
     adminResetAllFreeCoins,
     adminToggleBan,
+    games,
+    addGame,
     events,
     createEvent,
     cancelEvent,
@@ -54,7 +56,12 @@ const AdminPortal = () => {
     pushToast,
   } = useEconomy();
 
-  const [tab, setTab] = useState('payments'); // 'payments' | 'matches' | 'events' | 'users' | 'notices'
+  const [tab, setTab] = useState('payments'); // 'payments' | 'matches' | 'events' | 'games' | 'users' | 'notices'
+  const [customCoinInputs, setCustomCoinInputs] = useState({});
+  const [newGameName, setNewGameName] = useState('');
+  const [newGameShort, setNewGameShort] = useState('');
+  const [newGameColor, setNewGameColor] = useState('#22d3ee');
+  const [newGameImage, setNewGameImage] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('all');
   const [selectedPaymentId, setSelectedPaymentId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -95,7 +102,7 @@ const AdminPortal = () => {
   const [notifTitle, setNotifTitle] = useState('');
   const [notifMessage, setNotifMessage] = useState('');
 
-  const selectableGames = SUPPORTED_GAMES.filter((g) => g.id !== 'all');
+  const selectableGames = games.filter((g) => g.id !== 'all');
   const q = searchQuery.trim().toLowerCase();
 
   const filteredPayments = useMemo(
@@ -469,6 +476,9 @@ const AdminPortal = () => {
         <button className={`btn ${tab === 'events' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('events')}>
           <Calendar size={16} /> Events ({filteredEvents.length})
         </button>
+        <button className={`btn ${tab === 'games' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('games')}>
+          <Gamepad2 size={16} /> Games ({selectableGames.length})
+        </button>
         <button className={`btn ${tab === 'users' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('users')}>
           <Users size={16} /> Users ({filteredUsers.length})
         </button>
@@ -738,6 +748,57 @@ const AdminPortal = () => {
         </div>
       )}
 
+      {/* Tab 3b: Add & Manage Games */}
+      {tab === 'games' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newGameName.trim()) return;
+              addGame({
+                name: newGameName,
+                short: newGameShort,
+                color: newGameColor,
+                image: newGameImage,
+              });
+              setNewGameName('');
+              setNewGameShort('');
+              setNewGameImage('');
+            }}
+            className="glass-panel"
+            style={{ padding: '1.5rem' }}
+          >
+            <h3 style={{ margin: '0 0 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Gamepad2 size={18} className="text-cyan" /> Add New Game (Notifies All Users)
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', marginBottom: '0.75rem' }}>
+              <input className="cb-input" placeholder="Game Name (e.g. Dota 2)" value={newGameName} onChange={(e) => setNewGameName(e.target.value)} required />
+              <input className="cb-input" placeholder="Short Tag (e.g. DOTA)" maxLength={8} value={newGameShort} onChange={(e) => setNewGameShort(e.target.value)} />
+              <input className="cb-input" type="color" value={newGameColor} onChange={(e) => setNewGameColor(e.target.value)} title="Accent Color" style={{ height: '44px', padding: '4px' }} />
+              <input className="cb-input" placeholder="Banner Image URL (optional)" value={newGameImage} onChange={(e) => setNewGameImage(e.target.value)} />
+            </div>
+            <button type="submit" className="btn btn-primary">
+              <PlusCircle size={16} /> Add Game & Notify All Users
+            </button>
+          </form>
+
+          <div className="glass-panel" style={{ padding: '1.75rem' }}>
+            <h3 style={{ margin: '0 0 1.25rem' }}>Active Games ({selectableGames.length})</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
+              {selectableGames.map((g) => (
+                <div key={g.id} className="glass-card-interactive" style={{ padding: '1.1rem', borderLeft: `4px solid ${g.color}` }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong>{g.name}</strong>
+                    <span className="font-mono" style={{ fontSize: '0.76rem', color: g.color, fontWeight: 700 }}>{g.short}</span>
+                  </div>
+                  <div className="text-text-muted" style={{ fontSize: '0.76rem', marginTop: '0.3rem' }}>ID: {g.id}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Tab 4: Add, Remove & Manage Users */}
       {tab === 'users' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -785,9 +846,13 @@ const AdminPortal = () => {
               </thead>
               <tbody>
                 {filteredUsers.map((u) => {
-                  const freeAmt = u.free_coins ?? 0;
                   const paidAmt = u.paid_coins ?? 0;
-                  const totalAmt = u.coin_balance ?? (freeAmt + paidAmt);
+                  const totalAmt = u.coin_balance ?? 0;
+                  const freeAmt =
+                    typeof u.free_coins === 'number' && u.free_coins + paidAmt === totalAmt
+                      ? u.free_coins
+                      : Math.max(0, totalAmt - paidAmt);
+                  const customAmt = customCoinInputs[u.id] ?? '';
                   return (
                     <tr key={u.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
                       <td style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>{u.name}</td>
@@ -805,9 +870,28 @@ const AdminPortal = () => {
                         <Coins size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
                         {totalAmt.toLocaleString()}
                       </td>
-                      <td style={{ padding: '0.85rem 0.75rem', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <td style={{ padding: '0.85rem 0.75rem', display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <input
+                          type="number"
+                          className="cb-input font-mono"
+                          placeholder="Amt"
+                          value={customAmt}
+                          onChange={(e) => setCustomCoinInputs((prev) => ({ ...prev, [u.id]: e.target.value }))}
+                          style={{ width: '74px', padding: '0.32rem 0.45rem', fontSize: '0.78rem' }}
+                        />
+                        <button
+                          className="btn btn-primary"
+                          style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem' }}
+                          disabled={!customAmt || Number(customAmt) === 0}
+                          onClick={() => {
+                            adminAdjustCoins(u.id, Number(customAmt));
+                            setCustomCoinInputs((prev) => ({ ...prev, [u.id]: '' }));
+                          }}
+                        >
+                          Give
+                        </button>
                         <button className="btn btn-outline" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem' }} onClick={() => adminAdjustCoins(u.id, 80)}>
-                          +80 Free
+                          +80
                         </button>
                         <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: 'var(--color-gold)' }} onClick={() => adminResetFreeCoins(u.id)}>
                           Reset Free

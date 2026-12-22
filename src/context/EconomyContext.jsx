@@ -9,6 +9,7 @@ import {
   INITIAL_EVENTS,
   INITIAL_NOTIFICATIONS,
   INITIAL_GAME_ROOMS,
+  SUPPORTED_GAMES,
 } from '../data/seedData';
 
 const loadStorage = (key, fallback) => {
@@ -122,6 +123,7 @@ export const EconomyProvider = ({ children }) => {
   const [gameRooms, setGameRooms] = useState(() =>
     loadStorage('cb_game_rooms', INITIAL_GAME_ROOMS)
   );
+  const [games, setGames] = useState(() => loadStorage('cb_games', SUPPORTED_GAMES));
   const [lastDailyClaim, setLastDailyClaim] = useState(() =>
     localStorage.getItem('cb_daily_claim') || null
   );
@@ -300,7 +302,28 @@ export const EconomyProvider = ({ children }) => {
           .neq('email', '')
           .order('coin_balance', { ascending: false });
         if (allProfRows && !cancelled) {
-          setAllProfiles(allProfRows);
+          setAllProfiles(
+            allProfRows.map((p) => {
+              const paid = typeof p.paid_coins === 'number' ? p.paid_coins : 0;
+              const bal = typeof p.coin_balance === 'number' ? p.coin_balance : 0;
+              const free =
+                typeof p.free_coins === 'number' && p.free_coins + paid === bal
+                  ? p.free_coins
+                  : Math.max(0, bal - paid);
+              return { ...p, free_coins: free, paid_coins: paid, coin_balance: bal };
+            })
+          );
+        }
+
+        // 2b. Custom Games
+        const { data: gameRows } = await supabase.from('games').select('*').order('created_at', { ascending: true });
+        if (gameRows && gameRows.length > 0 && !cancelled) {
+          const existingIds = new Set(SUPPORTED_GAMES.map((g) => g.id));
+          const merged = [
+            ...SUPPORTED_GAMES,
+            ...gameRows.filter((g) => !existingIds.has(g.id)),
+          ];
+          setGames(merged);
         }
 
         // 3. Payment Requests (for Store & Admin Portal)
@@ -477,6 +500,10 @@ export const EconomyProvider = ({ children }) => {
   useEffect(() => {
     localStorage.setItem('cb_game_rooms', JSON.stringify(gameRooms));
   }, [gameRooms]);
+
+  useEffect(() => {
+    localStorage.setItem('cb_games', JSON.stringify(games));
+  }, [games]);
 
   const dismissToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -990,26 +1017,42 @@ export const EconomyProvider = ({ children }) => {
     [addCoins, bets, pushToast, userBets]
   );
 
-  // Admin: adjust player free coins
+  // Admin: adjust player free coins (any custom amount)
   const adminAdjustCoins = useCallback(
     (targetId, delta) => {
+      const amount = Number(delta) || 0;
+      if (amount === 0) return;
       setAllProfiles((prev) =>
         prev.map((p) => {
           if (p.id !== targetId) return p;
-          const nextFree = Math.max(0, (p.free_coins || 0) + delta);
-          const nextBal = nextFree + (p.paid_coins || 0);
+          const paid = p.paid_coins || 0;
+          const currFree = typeof p.free_coins === 'number' && p.free_coins + paid === p.coin_balance ? p.free_coins : Math.max(0, (p.coin_balance || 0) - paid);
+          const nextFree = Math.max(0, currFree + amount);
+          const nextBal = nextFree + paid;
           if (supabase) {
-            supabase.from('profiles').update({ free_coins: nextFree, coin_balance: nextBal }).eq('id', targetId);
-            supabase.from('users').update({ free_coins: nextFree, coin_balance: nextBal }).eq('id', targetId);
+            supabase
+              .from('profiles')
+              .update({ free_coins: nextFree, coin_balance: nextBal })
+              .eq('id', targetId)
+              .then(({ error }) => {
+                if (error) supabase.from('profiles').update({ coin_balance: nextBal }).eq('id', targetId);
+              });
+            supabase
+              .from('users')
+              .update({ free_coins: nextFree, coin_balance: nextBal })
+              .eq('id', targetId)
+              .then(({ error }) => {
+                if (error) supabase.from('users').update({ coin_balance: nextBal }).eq('id', targetId);
+              });
           }
-          return { ...p, free_coins: nextFree, coin_balance: nextBal };
+          return { ...p, free_coins: nextFree, paid_coins: paid, coin_balance: nextBal };
         })
       );
       if (targetId === playerId) {
-        setFreeCoins((prev) => Math.max(0, prev + delta));
-        addCoins(delta, 'Admin Free Grant', 'bonus');
+        setFreeCoins((prev) => Math.max(0, prev + amount));
+        if (amount > 0) addCoins(amount, 'Admin Free Grant', 'bonus');
       }
-      pushToast({ type: 'success', title: 'Free Cron Coins Updated', message: `Granted +${delta} Free Cron Coins.` });
+      pushToast({ type: 'success', title: 'Free Cron Coins Updated', message: `Granted ${amount > 0 ? `+${amount}` : amount} Free Cron Coins.` });
     },
     [addCoins, playerId, pushToast]
   );
@@ -1018,17 +1061,31 @@ export const EconomyProvider = ({ children }) => {
   const adminGive80All = useCallback(async () => {
     setAllProfiles((prev) =>
       prev.map((p) => {
-        const nextFree = (p.free_coins || 0) + 80;
-        const nextBal = nextFree + (p.paid_coins || 0);
+        const paid = p.paid_coins || 0;
+        const currFree = typeof p.free_coins === 'number' && p.free_coins + paid === p.coin_balance ? p.free_coins : Math.max(0, (p.coin_balance || 0) - paid);
+        const nextFree = currFree + 80;
+        const nextBal = nextFree + paid;
         if (p.id === playerId) {
           setFreeCoins(nextFree);
           addCoins(80, 'Admin Free 80 Cron Coins', 'bonus');
         }
         if (supabase) {
-          supabase.from('profiles').update({ free_coins: nextFree, coin_balance: nextBal }).eq('id', p.id);
-          supabase.from('users').update({ free_coins: nextFree, coin_balance: nextBal }).eq('id', p.id);
+          supabase
+            .from('profiles')
+            .update({ free_coins: nextFree, coin_balance: nextBal })
+            .eq('id', p.id)
+            .then(({ error }) => {
+              if (error) supabase.from('profiles').update({ coin_balance: nextBal }).eq('id', p.id);
+            });
+          supabase
+            .from('users')
+            .update({ free_coins: nextFree, coin_balance: nextBal })
+            .eq('id', p.id)
+            .then(({ error }) => {
+              if (error) supabase.from('users').update({ coin_balance: nextBal }).eq('id', p.id);
+            });
         }
-        return { ...p, free_coins: nextFree, coin_balance: nextBal };
+        return { ...p, free_coins: nextFree, paid_coins: paid, coin_balance: nextBal };
       })
     );
     pushToast({ type: 'success', title: '+80 Free Cron Coins Sent', message: 'Granted +80 free Cron Coins to all users.' });
@@ -1042,10 +1099,22 @@ export const EconomyProvider = ({ children }) => {
           if (p.id !== targetId) return p;
           const keptPaid = p.paid_coins || 0;
           if (supabase) {
-            supabase.from('profiles').update({ free_coins: 0, coin_balance: keptPaid }).eq('id', targetId);
-            supabase.from('users').update({ free_coins: 0, coin_balance: keptPaid }).eq('id', targetId);
+            supabase
+              .from('profiles')
+              .update({ free_coins: 0, coin_balance: keptPaid })
+              .eq('id', targetId)
+              .then(({ error }) => {
+                if (error) supabase.from('profiles').update({ coin_balance: keptPaid }).eq('id', targetId);
+              });
+            supabase
+              .from('users')
+              .update({ free_coins: 0, coin_balance: keptPaid })
+              .eq('id', targetId)
+              .then(({ error }) => {
+                if (error) supabase.from('users').update({ coin_balance: keptPaid }).eq('id', targetId);
+              });
           }
-          return { ...p, free_coins: 0, coin_balance: keptPaid };
+          return { ...p, free_coins: 0, paid_coins: keptPaid, coin_balance: keptPaid };
         })
       );
       if (targetId === playerId) {
@@ -1070,10 +1139,22 @@ export const EconomyProvider = ({ children }) => {
           setCoinBalance(keptPaid);
         }
         if (supabase) {
-          supabase.from('profiles').update({ free_coins: 0, coin_balance: keptPaid }).eq('id', p.id);
-          supabase.from('users').update({ free_coins: 0, coin_balance: keptPaid }).eq('id', p.id);
+          supabase
+            .from('profiles')
+            .update({ free_coins: 0, coin_balance: keptPaid })
+            .eq('id', p.id)
+            .then(({ error }) => {
+              if (error) supabase.from('profiles').update({ coin_balance: keptPaid }).eq('id', p.id);
+            });
+          supabase
+            .from('users')
+            .update({ free_coins: 0, coin_balance: keptPaid })
+            .eq('id', p.id)
+            .then(({ error }) => {
+              if (error) supabase.from('users').update({ coin_balance: keptPaid }).eq('id', p.id);
+            });
         }
-        return { ...p, free_coins: 0, coin_balance: keptPaid };
+        return { ...p, free_coins: 0, paid_coins: keptPaid, coin_balance: keptPaid };
       })
     );
     pushToast({
@@ -1889,6 +1970,60 @@ export const EconomyProvider = ({ children }) => {
     [events, pushToast, sendNotification]
   );
 
+  // Admin: Add a new game to the platform and notify all users
+  const addGame = useCallback(
+    ({ name, short, color = '#22d3ee', image = '' }) => {
+      if (!name.trim()) return null;
+      const slug = name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+      const gameId = slug || `game-${Date.now()}`;
+      const newGame = {
+        id: gameId,
+        name: name.trim(),
+        short: (short?.trim() || name.trim().slice(0, 4)).toUpperCase(),
+        color: color || '#22d3ee',
+        image: image?.trim() || '',
+      };
+
+      setGames((prev) => {
+        if (prev.some((g) => g.id === gameId)) return prev;
+        return [...prev, newGame];
+      });
+
+      if (supabase) {
+        supabase
+          .from('games')
+          .upsert({
+            id: gameId,
+            name: newGame.name,
+            short: newGame.short,
+            color: newGame.color,
+            image: newGame.image,
+          })
+          .then(({ error }) => {
+            if (error) console.warn('Supabase addGame error:', error.message);
+          });
+      }
+
+      sendNotification({
+        title: `New Game Added: ${newGame.name}!`,
+        message: `${newGame.name} (${newGame.short}) is now live in Bet Arena, Game Rooms, and Events!`,
+        type: 'global',
+      });
+
+      pushToast({
+        type: 'success',
+        title: `Added ${newGame.name}`,
+        message: 'All users have been notified about the new game.',
+      });
+      return newGame;
+    },
+    [pushToast, sendNotification]
+  );
+
   // Moderate Bet Live Comments (Organizer or Admin can hide/unhide/remove)
   const moderateBetComment = useCallback((betId, commentId, action) => {
     setBets((prev) =>
@@ -2158,6 +2293,8 @@ export const EconomyProvider = ({ children }) => {
         adminResetFreeCoins,
         adminResetAllFreeCoins,
         adminToggleBan,
+        games,
+        addGame,
         events,
         createEvent,
         cancelEvent,

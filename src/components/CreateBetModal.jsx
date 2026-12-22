@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { X, PlusCircle, Swords, Users, Coins } from 'lucide-react';
-import { SUPPORTED_GAMES } from '../data/seedData';
 import { useEconomy } from '../context/useEconomy';
 import GameIcon from './GameIcon';
 
 const CreateBetModal = ({ onClose }) => {
-  const { createBet, coinBalance } = useEconomy();
+  const { createBet, coinBalance, games } = useEconomy();
   const [title, setTitle] = useState('');
   const [game, setGame] = useState('valorant');
   const [type, setType] = useState('pool');
@@ -19,7 +18,7 @@ const CreateBetModal = ({ onClose }) => {
   const [liveUrl, setLiveUrl] = useState('');
   const [initialStake, setInitialStake] = useState(0);
 
-  const selectableGames = SUPPORTED_GAMES.filter((g) => g.id !== 'all');
+  const selectableGames = games.filter((g) => g.id !== 'all');
 
   const handleSubmit = (e) => {
     e.preventDefault();

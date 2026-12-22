@@ -15,7 +15,6 @@ import {
   Calendar,
 } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
-import { SUPPORTED_GAMES } from '../data/seedData';
 import GameIcon from '../components/GameIcon';
 
 const REACTION_TYPES = [
@@ -35,6 +34,7 @@ const GameRooms = () => {
     addRoomComment,
     moderateRoomComment,
     events,
+    games,
     profile,
     requireAuth,
   } = useEconomy();
@@ -57,7 +57,7 @@ const GameRooms = () => {
   // Per-post comment inputs
   const [commentInputs, setCommentInputs] = useState({});
 
-  const selectableGames = SUPPORTED_GAMES.filter((g) => g.id !== 'all');
+  const selectableGames = games.filter((g) => g.id !== 'all');
   const q = searchQuery.trim().toLowerCase();
 
   const filteredRooms = useMemo(

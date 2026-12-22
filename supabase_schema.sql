@@ -236,6 +236,25 @@ CREATE TABLE IF NOT EXISTS public.room_comments (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 11. Supported Games (Admin can add new games)
+CREATE TABLE IF NOT EXISTS public.games (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  short TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT '#22d3ee',
+  image TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.games ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public games access" ON public.games;
+CREATE POLICY "Public games access" ON public.games
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+-- Backfill existing users so any non-paid coins are marked as free_coins
+UPDATE public.profiles SET free_coins = GREATEST(0, coin_balance - COALESCE(paid_coins, 0)) WHERE free_coins = 0 AND coin_balance > 0;
+UPDATE public.users SET free_coins = GREATEST(0, coin_balance - COALESCE(paid_coins, 0)) WHERE free_coins = 0 AND coin_balance > 0;
+
 -- ============================================================================
 -- Permissions & Row Level Security (RLS)
 -- ============================================================================
