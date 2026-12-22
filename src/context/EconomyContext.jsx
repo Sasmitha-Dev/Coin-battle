@@ -514,15 +514,16 @@ export const EconomyProvider = ({ children }) => {
         bio: prof?.bio || 'Coin Battle Administrator',
         favoriteGame: prof?.favorite_game || 'valorant',
       });
-      if (typeof prof.coin_balance === 'number') {
-        setCoinBalance(prof.coin_balance);
+      const resolvedBalance = prof?.coin_balance ?? userRow?.coin_balance;
+      if (typeof resolvedBalance === 'number') {
+        setCoinBalance(resolvedBalance);
       }
       setIsLoggedIn(true);
       localStorage.setItem('cb_logged_in', 'true');
       pushToast({
         type: 'success',
         title: 'Admin Authenticated',
-        message: `Welcome back, ${prof.name || cleanEmail}`,
+        message: `Welcome back, ${prof?.name || userRow?.username || cleanEmail}`,
       });
       return { ok: true };
     },
