@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS public.users (
   role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'banned')),
   coin_balance INTEGER NOT NULL DEFAULT 0,
+  free_coins INTEGER NOT NULL DEFAULT 0,
+  paid_coins INTEGER NOT NULL DEFAULT 0,
   referral_code TEXT UNIQUE,
   referred_by TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -29,6 +31,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   bio TEXT NOT NULL DEFAULT 'Competitive tactician & community bettor.',
   favorite_game TEXT NOT NULL DEFAULT 'valorant',
   coin_balance INTEGER NOT NULL DEFAULT 0,
+  free_coins INTEGER NOT NULL DEFAULT 0,
+  paid_coins INTEGER NOT NULL DEFAULT 0,
   last_daily_claim TEXT,
   referral_code TEXT UNIQUE,
   referred_by TEXT,
@@ -37,12 +41,16 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS referral_code TEXT;
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS referred_by TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS free_coins INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS paid_coins INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS email TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS referral_code TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS referred_by TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS free_coins INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS paid_coins INTEGER NOT NULL DEFAULT 0;
 
 -- Auto-create rows in public.users and public.profiles when a user signs up in Supabase Auth
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
@@ -58,12 +66,12 @@ BEGIN
   v_name := COALESCE(NEW.raw_user_meta_data->>'username', NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1), 'Player_One');
   v_ref := 'CB-' || upper(left(NEW.id::text, 6));
 
-  INSERT INTO public.users (id, email, username, role, status, coin_balance, referral_code)
-  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', 80, v_ref)
+  INSERT INTO public.users (id, email, username, role, status, coin_balance, free_coins, paid_coins, referral_code)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', 80, 80, 0, v_ref)
   ON CONFLICT (id) DO NOTHING;
 
-  INSERT INTO public.profiles (id, email, name, role, status, banned, tier, coin_balance, last_daily_claim, referral_code)
-  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', false, 'Contender', 80, 'claimed', v_ref)
+  INSERT INTO public.profiles (id, email, name, role, status, banned, tier, coin_balance, free_coins, paid_coins, last_daily_claim, referral_code)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', false, 'Contender', 80, 80, 0, 'claimed', v_ref)
   ON CONFLICT (id) DO NOTHING;
 
   RETURN NEW;

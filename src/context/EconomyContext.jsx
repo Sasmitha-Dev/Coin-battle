@@ -76,6 +76,8 @@ export const EconomyProvider = ({ children }) => {
     const saved = localStorage.getItem('cb_coin_balance');
     return saved !== null ? parseInt(saved, 10) : 0;
   });
+  const [freeCoins, setFreeCoins] = useState(0);
+  const [paidCoins, setPaidCoins] = useState(0);
 
   const [lastDelta, setLastDelta] = useState(null);
 
@@ -182,6 +184,8 @@ export const EconomyProvider = ({ children }) => {
         }
         if (typeof profileRow.coin_balance === 'number') {
           setCoinBalance(profileRow.coin_balance);
+          setFreeCoins(typeof profileRow.free_coins === 'number' ? profileRow.free_coins : profileRow.coin_balance);
+          setPaidCoins(typeof profileRow.paid_coins === 'number' ? profileRow.paid_coins : 0);
         }
         if (profileRow.last_daily_claim) {
           setLastDailyClaim(profileRow.last_daily_claim);
@@ -893,36 +897,44 @@ export const EconomyProvider = ({ children }) => {
       }
 
       if (approved) {
-        // Credit coins to target player
+        // Credit PAID coins to target player (cannot be reset by admin)
         if (target.playerId === playerId) {
+          setPaidCoins((prev) => prev + target.coinAmount);
           addCoins(target.coinAmount, `Bank Deposit Verified (${target.referenceCode})`, 'deposit');
-        } else {
-          setAllProfiles((prev) =>
-            prev.map((p) =>
-              p.id === target.playerId ? { ...p, coin_balance: (p.coin_balance || 0) + target.coinAmount } : p
-            )
-          );
-          recordTransaction('deposit', `Bank Deposit Verified (${target.referenceCode})`, target.coinAmount, target.playerId);
-          if (supabase) {
-            supabase
-              .from('profiles')
-              .select('coin_balance')
-              .eq('id', target.playerId)
-              .maybeSingle()
-              .then(({ data }) => {
-                if (data) {
-                  supabase
-                    .from('profiles')
-                    .update({ coin_balance: data.coin_balance + target.coinAmount })
-                    .eq('id', target.playerId);
+        }
+        setAllProfiles((prev) =>
+          prev.map((p) =>
+            p.id === target.playerId
+              ? {
+                  ...p,
+                  paid_coins: (p.paid_coins || 0) + target.coinAmount,
+                  coin_balance: (p.coin_balance || 0) + target.coinAmount,
                 }
-              });
-          }
+              : p
+          )
+        );
+        if (target.playerId !== playerId) {
+          recordTransaction('deposit', `Bank Deposit Verified (${target.referenceCode})`, target.coinAmount, target.playerId);
+        }
+        if (supabase) {
+          supabase
+            .from('profiles')
+            .select('coin_balance, paid_coins')
+            .eq('id', target.playerId)
+            .maybeSingle()
+            .then(({ data }) => {
+              if (data) {
+                const nextBal = (data.coin_balance || 0) + target.coinAmount;
+                const nextPaid = (data.paid_coins || 0) + target.coinAmount;
+                supabase.from('profiles').update({ coin_balance: nextBal, paid_coins: nextPaid }).eq('id', target.playerId);
+                supabase.from('users').update({ coin_balance: nextBal, paid_coins: nextPaid }).eq('id', target.playerId);
+              }
+            });
         }
         pushToast({
           type: 'success',
           title: 'Payment Verified!',
-          message: `Credited +${target.coinAmount.toLocaleString()} coins to ${target.playerName}.`,
+          message: `Credited +${target.coinAmount.toLocaleString()} Paid Cron Coins to ${target.playerName}.`,
         });
       } else {
         pushToast({
@@ -978,43 +990,98 @@ export const EconomyProvider = ({ children }) => {
     [addCoins, bets, pushToast, userBets]
   );
 
-  // Admin: adjust player coins or ban status
+  // Admin: adjust player free coins
   const adminAdjustCoins = useCallback(
     (targetId, delta) => {
       setAllProfiles((prev) =>
-        prev.map((p) => (p.id === targetId ? { ...p, coin_balance: Math.max(0, (p.coin_balance || 0) + delta) } : p))
+        prev.map((p) => {
+          if (p.id !== targetId) return p;
+          const nextFree = Math.max(0, (p.free_coins || 0) + delta);
+          const nextBal = nextFree + (p.paid_coins || 0);
+          if (supabase) {
+            supabase.from('profiles').update({ free_coins: nextFree, coin_balance: nextBal }).eq('id', targetId);
+            supabase.from('users').update({ free_coins: nextFree, coin_balance: nextBal }).eq('id', targetId);
+          }
+          return { ...p, free_coins: nextFree, coin_balance: nextBal };
+        })
       );
       if (targetId === playerId) {
-        addCoins(delta, 'Admin Adjustment', 'bonus');
+        setFreeCoins((prev) => Math.max(0, prev + delta));
+        addCoins(delta, 'Admin Free Grant', 'bonus');
       }
-      if (supabase) {
-        const target = allProfiles.find((p) => p.id === targetId);
-        const nextBal = Math.max(0, (target?.coin_balance || 0) + delta);
-        supabase.from('profiles').update({ coin_balance: nextBal }).eq('id', targetId);
-        supabase.from('users').update({ coin_balance: nextBal }).eq('id', targetId);
-      }
-      pushToast({ type: 'success', title: 'Cron Coins Updated', message: `Adjusted balance by +${delta} Cron Coins.` });
+      pushToast({ type: 'success', title: 'Free Cron Coins Updated', message: `Granted +${delta} Free Cron Coins.` });
     },
-    [addCoins, allProfiles, playerId, pushToast]
+    [addCoins, playerId, pushToast]
   );
 
   // Admin: give +80 free Cron Coins to all existing users
   const adminGive80All = useCallback(async () => {
     setAllProfiles((prev) =>
       prev.map((p) => {
-        const nextBal = (p.coin_balance || 0) + 80;
+        const nextFree = (p.free_coins || 0) + 80;
+        const nextBal = nextFree + (p.paid_coins || 0);
         if (p.id === playerId) {
+          setFreeCoins(nextFree);
           addCoins(80, 'Admin Free 80 Cron Coins', 'bonus');
         }
         if (supabase) {
-          supabase.from('profiles').update({ coin_balance: nextBal }).eq('id', p.id);
-          supabase.from('users').update({ coin_balance: nextBal }).eq('id', p.id);
+          supabase.from('profiles').update({ free_coins: nextFree, coin_balance: nextBal }).eq('id', p.id);
+          supabase.from('users').update({ free_coins: nextFree, coin_balance: nextBal }).eq('id', p.id);
         }
-        return { ...p, coin_balance: nextBal };
+        return { ...p, free_coins: nextFree, coin_balance: nextBal };
       })
     );
-    pushToast({ type: 'success', title: '+80 Cron Coins Sent', message: 'Granted +80 free Cron Coins to all users.' });
+    pushToast({ type: 'success', title: '+80 Free Cron Coins Sent', message: 'Granted +80 free Cron Coins to all users.' });
   }, [addCoins, playerId, pushToast]);
+
+  // Admin: reset ONLY free_coins to 0 (paid_coins bought by user are never reset)
+  const adminResetFreeCoins = useCallback(
+    (targetId) => {
+      setAllProfiles((prev) =>
+        prev.map((p) => {
+          if (p.id !== targetId) return p;
+          const keptPaid = p.paid_coins || 0;
+          if (supabase) {
+            supabase.from('profiles').update({ free_coins: 0, coin_balance: keptPaid }).eq('id', targetId);
+            supabase.from('users').update({ free_coins: 0, coin_balance: keptPaid }).eq('id', targetId);
+          }
+          return { ...p, free_coins: 0, coin_balance: keptPaid };
+        })
+      );
+      if (targetId === playerId) {
+        setFreeCoins(0);
+        setCoinBalance(paidCoins);
+      }
+      pushToast({
+        type: 'warning',
+        title: 'Free Coins Reset',
+        message: 'Free Cron Coins reset to 0. Purchased (paid) Cron Coins were kept intact.',
+      });
+    },
+    [paidCoins, playerId, pushToast]
+  );
+
+  const adminResetAllFreeCoins = useCallback(() => {
+    setAllProfiles((prev) =>
+      prev.map((p) => {
+        const keptPaid = p.paid_coins || 0;
+        if (p.id === playerId) {
+          setFreeCoins(0);
+          setCoinBalance(keptPaid);
+        }
+        if (supabase) {
+          supabase.from('profiles').update({ free_coins: 0, coin_balance: keptPaid }).eq('id', p.id);
+          supabase.from('users').update({ free_coins: 0, coin_balance: keptPaid }).eq('id', p.id);
+        }
+        return { ...p, free_coins: 0, coin_balance: keptPaid };
+      })
+    );
+    pushToast({
+      type: 'warning',
+      title: 'All Free Coins Reset',
+      message: 'All users’ free Cron Coins reset to 0. Purchased (paid) Cron Coins remain untouched.',
+    });
+  }, [playerId, pushToast]);
 
   const adminToggleBan = useCallback(
     (targetId) => {
@@ -1046,12 +1113,14 @@ export const EconomyProvider = ({ children }) => {
       return false;
     }
     const nextBalance = coinBalance + 80;
+    const nextFree = freeCoins + 80;
     setCoinBalance(nextBalance);
+    setFreeCoins(nextFree);
     setLastDailyClaim('claimed');
     localStorage.setItem('cb_daily_claim', 'claimed');
     triggerDelta(80);
     recordTransaction('bonus', 'Welcome 80 Cron Coins (One-Time)', 80);
-    syncBalanceToSupabase(nextBalance, { last_daily_claim: 'claimed' });
+    syncBalanceToSupabase(nextBalance, { last_daily_claim: 'claimed', free_coins: nextFree });
 
     pushToast({
       type: 'success',
@@ -1117,16 +1186,18 @@ export const EconomyProvider = ({ children }) => {
         return { ok: false, error: msg };
       }
 
-      // Credit +20 Cron Coins ONLY to the user who pasted the referral ID
+      // Credit +20 Free Cron Coins ONLY to the user who pasted the referral ID
       const nextBalance = coinBalance + 20;
+      const nextFree = freeCoins + 20;
       setCoinBalance(nextBalance);
+      setFreeCoins(nextFree);
       triggerDelta(20);
       recordTransaction('bonus', `Referral Bonus (Used ${cleanCode})`, 20);
       setProfile((prev) => ({ ...prev, referredBy: cleanCode }));
-      syncBalanceToSupabase(nextBalance, { referred_by: cleanCode });
+      syncBalanceToSupabase(nextBalance, { referred_by: cleanCode, free_coins: nextFree });
 
       if (supabase) {
-        await supabase.from('users').update({ referred_by: cleanCode, coin_balance: nextBalance }).eq('id', playerId);
+        await supabase.from('users').update({ referred_by: cleanCode, coin_balance: nextBalance, free_coins: nextFree }).eq('id', playerId);
       }
 
       pushToast({
@@ -2063,6 +2134,8 @@ export const EconomyProvider = ({ children }) => {
         signupUser,
         logoutUser,
         coinBalance,
+        freeCoins,
+        paidCoins,
         lastDelta,
         profile,
         allProfiles,
@@ -2082,6 +2155,8 @@ export const EconomyProvider = ({ children }) => {
         adminRemoveUser,
         adminAdjustCoins,
         adminGive80All,
+        adminResetFreeCoins,
+        adminResetAllFreeCoins,
         adminToggleBan,
         events,
         createEvent,

@@ -43,6 +43,8 @@ const AdminPortal = () => {
     adminRemoveUser,
     adminAdjustCoins,
     adminGive80All,
+    adminResetFreeCoins,
+    adminResetAllFreeCoins,
     adminToggleBan,
     events,
     createEvent,
@@ -759,10 +761,15 @@ const AdminPortal = () => {
 
           <div className="glass-panel" style={{ padding: '1.75rem', overflowX: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              <h3 style={{ margin: 0 }}>Registered Users</h3>
-              <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem' }} onClick={adminGive80All}>
-                <Coins size={14} /> Give All Users +80 Free Cron
-              </button>
+              <h3 style={{ margin: 0 }}>Registered Users (Free vs Paid Cron Coins)</h3>
+              <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem' }} onClick={adminGive80All}>
+                  <Coins size={14} /> Give All +80 Free
+                </button>
+                <button type="button" className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem', color: 'var(--color-rose)' }} onClick={adminResetAllFreeCoins}>
+                  Reset All Free Coins
+                </button>
+              </div>
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
@@ -770,15 +777,17 @@ const AdminPortal = () => {
                   <th style={{ padding: '0.75rem' }}>Player</th>
                   <th style={{ padding: '0.75rem' }}>Email</th>
                   <th style={{ padding: '0.75rem' }}>Role</th>
-                  <th style={{ padding: '0.75rem' }}>Status</th>
-                  <th style={{ padding: '0.75rem' }}>Cron Coins</th>
+                  <th style={{ padding: '0.75rem' }}>Free Cron</th>
+                  <th style={{ padding: '0.75rem' }}>Paid Cron</th>
+                  <th style={{ padding: '0.75rem' }}>Total</th>
                   <th style={{ padding: '0.75rem' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredUsers.map((u) => {
-                  const userStatus = u.status || (u.banned ? 'banned' : 'active');
-                  const statusColor = userStatus === 'active' ? 'var(--color-emerald)' : 'var(--color-rose)';
+                  const freeAmt = u.free_coins ?? 0;
+                  const paidAmt = u.paid_coins ?? 0;
+                  const totalAmt = u.coin_balance ?? (freeAmt + paidAmt);
                   return (
                     <tr key={u.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
                       <td style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>{u.name}</td>
@@ -786,25 +795,28 @@ const AdminPortal = () => {
                       <td style={{ padding: '0.85rem 0.75rem', textTransform: 'uppercase', fontSize: '0.8rem', color: u.role === 'admin' ? 'var(--color-gold)' : 'var(--color-text-muted)' }}>
                         {u.role || 'user'}
                       </td>
-                      <td style={{ padding: '0.85rem 0.75rem', textTransform: 'uppercase', fontSize: '0.78rem', fontWeight: 700, color: statusColor }}>
-                        {userStatus}
+                      <td className="font-mono text-cyan" style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>
+                        {freeAmt.toLocaleString()}
+                      </td>
+                      <td className="font-mono text-emerald" style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>
+                        {paidAmt.toLocaleString()}
                       </td>
                       <td className="font-mono text-gold" style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>
                         <Coins size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                        {(u.coin_balance ?? 0).toLocaleString()}
+                        {totalAmt.toLocaleString()}
                       </td>
-                      <td style={{ padding: '0.85rem 0.75rem', display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                        <button className="btn btn-outline" style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem' }} onClick={() => adminAdjustCoins(u.id, 80)}>
+                      <td style={{ padding: '0.85rem 0.75rem', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                        <button className="btn btn-outline" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem' }} onClick={() => adminAdjustCoins(u.id, 80)}>
                           +80 Free
                         </button>
-                        <button className="btn btn-outline" style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem' }} onClick={() => adminAdjustCoins(u.id, 100)}>
-                          +100
+                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: 'var(--color-gold)' }} onClick={() => adminResetFreeCoins(u.id)}>
+                          Reset Free
                         </button>
-                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem', color: u.banned ? 'var(--color-emerald)' : 'var(--color-gold)' }} onClick={() => adminToggleBan(u.id)}>
+                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: u.banned ? 'var(--color-emerald)' : 'var(--color-rose)' }} onClick={() => adminToggleBan(u.id)}>
                           {u.banned ? 'Unban' : 'Ban'}
                         </button>
-                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem', color: 'var(--color-rose)' }} onClick={() => adminRemoveUser(u.id)}>
-                          <Trash2 size={13} /> Remove
+                        <button className="btn btn-ghost" style={{ padding: '0.35rem 0.6rem', fontSize: '0.75rem', color: 'var(--color-rose)' }} onClick={() => adminRemoveUser(u.id)}>
+                          <Trash2 size={13} />
                         </button>
                       </td>
                     </tr>
