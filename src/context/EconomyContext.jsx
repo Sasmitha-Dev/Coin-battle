@@ -680,7 +680,7 @@ export const EconomyProvider = ({ children }) => {
       try {
         const { error } = await supabase.auth.signInWithOAuth({
           provider,
-          options: { redirectTo: window.location.origin },
+          options: { redirectTo: `${window.location.origin}/dashboard` },
         });
         if (error) {
           setAuthError(error.message);
