@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Navigation from './components/Navigation';
 import BackgroundFX from './components/BackgroundFX';
 import ToastContainer from './components/ToastContainer';
+import AuthRequiredModal from './components/AuthRequiredModal';
 import Footer from './components/Footer';
 import Hero from './views/Hero';
 import Dashboard from './views/Dashboard';
@@ -55,6 +56,7 @@ function App() {
         </main>
         <Footer />
         <ToastContainer />
+        <AuthRequiredModal />
       </div>
     </Router>
   );

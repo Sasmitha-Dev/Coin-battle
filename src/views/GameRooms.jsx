@@ -36,6 +36,7 @@ const GameRooms = () => {
     moderateRoomComment,
     events,
     profile,
+    requireAuth,
   } = useEconomy();
 
   const [selectedRoomId, setSelectedRoomId] = useState(gameRooms[0]?.id || null);
@@ -148,7 +149,7 @@ const GameRooms = () => {
           </p>
         </div>
 
-        <button className="btn btn-primary" onClick={() => setShowCreateRoom(true)}>
+        <button className="btn btn-primary" onClick={() => requireAuth('create a game room') && setShowCreateRoom(true)}>
           <PlusCircle size={17} /> Create Game Room
         </button>
       </div>

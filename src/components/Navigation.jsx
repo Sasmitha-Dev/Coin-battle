@@ -113,35 +113,17 @@ const Navigation = () => {
 
       <div className="nav-actions">
         {/* Notification Bell */}
-        <div style={{ position: 'relative' }}>
+        <div style={{ position: 'relative', overflow: 'visible' }}>
           <button
             type="button"
             onClick={() => setIsNotifOpen((v) => !v)}
             aria-label="Notifications"
-            className="btn btn-ghost"
-            style={{ padding: '0.45rem 0.65rem', position: 'relative' }}
+            className="notif-bell-btn"
           >
             <Bell size={16} />
             {unreadCount > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: '-4px',
-                  right: '-4px',
-                  minWidth: '17px',
-                  height: '17px',
-                  borderRadius: '999px',
-                  background: 'var(--color-rose)',
-                  color: '#fff',
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '0 4px',
-                }}
-              >
-                {unreadCount}
+              <span className="notif-badge">
+                {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </button>

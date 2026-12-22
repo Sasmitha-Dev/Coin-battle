@@ -139,6 +139,7 @@ export const EconomyProvider = ({ children }) => {
     localStorage.getItem('cb_daily_claim') || null
   );
   const [toasts, setToasts] = useState([]);
+  const [authPrompt, setAuthPrompt] = useState(null);
 
   // Sync from Supabase on mount
   useEffect(() => {
@@ -376,6 +377,15 @@ export const EconomyProvider = ({ children }) => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3600);
   }, []);
+
+  const requireAuth = useCallback(
+    (actionLabel = 'post or interact') => {
+      if (isLoggedIn) return true;
+      setAuthPrompt({ actionLabel });
+      return false;
+    },
+    [isLoggedIn]
+  );
 
   const syncBalanceToSupabase = useCallback(
     (nextBalance, extra = {}) => {
@@ -661,6 +671,7 @@ export const EconomyProvider = ({ children }) => {
   // Bank Transfer Coin Purchase Request -> Status: "waiting for payment verification"
   const submitPaymentRequest = useCallback(
     ({ packageName, coinAmount, priceLabel, referenceCode, senderBank, receiptName, receiptData, note }) => {
+      if (!requireAuth('submit a coin purchase')) return null;
       const reqId = `pay-${Date.now()}`;
       const newReq = {
         id: reqId,
@@ -922,6 +933,7 @@ export const EconomyProvider = ({ children }) => {
   // Organize a new community bet or wager lobby
   const createBet = useCallback(
     ({ title, game, type, sideA, sideB, minBet, maxBet, startsAt, description, initialStake, liveUrl = '' }) => {
+      if (!requireAuth('organize a bet')) return null;
       const seedStake = Number(initialStake) || 0;
       if (seedStake > 0 && coinBalance < seedStake) {
         pushToast({
@@ -1085,6 +1097,7 @@ export const EconomyProvider = ({ children }) => {
   // Place a bet on an existing pool/wager
   const placeBet = useCallback(
     ({ betId, optionId, stake }) => {
+      if (!requireAuth('place a bet')) return false;
       const amount = Number(stake);
       const targetBet = bets.find((b) => b.id === betId);
       if (!targetBet) return false;
@@ -1246,6 +1259,7 @@ export const EconomyProvider = ({ children }) => {
 
   const addBetComment = useCallback(
     (betId, text) => {
+      if (!requireAuth('post a comment')) return;
       if (!text.trim()) return;
       const commentId = `c-${Date.now()}`;
       const cleanText = text.trim();
@@ -1288,6 +1302,7 @@ export const EconomyProvider = ({ children }) => {
 
   const addCommunityPost = useCallback(
     ({ message, game = 'all' }) => {
+      if (!requireAuth('post in the Community Lounge')) return;
       if (!message.trim()) return;
       const postId = `feed-${Date.now()}`;
       const cleanMsg = message.trim();
@@ -1575,6 +1590,7 @@ export const EconomyProvider = ({ children }) => {
   // Game Rooms: Create Room, Post Posters/Events, React, Comment & Moderate
   const createGameRoom = useCallback(
     ({ name, game, liveUrl, description }) => {
+      if (!requireAuth('create a game room')) return null;
       if (!name.trim()) return null;
       const roomId = `room-${Date.now()}`;
       const newRoom = {
@@ -1605,6 +1621,7 @@ export const EconomyProvider = ({ children }) => {
 
   const addRoomPost = useCallback(
     (roomId, { title, details, posterUrl }) => {
+      if (!requireAuth('post in a game room')) return;
       if (!title.trim()) return;
       const postId = `rp-${Date.now()}`;
       const newPost = {
@@ -1637,6 +1654,7 @@ export const EconomyProvider = ({ children }) => {
   );
 
   const reactToRoomPost = useCallback((roomId, postId, reactionKey) => {
+    if (!requireAuth('react to a post')) return;
     setGameRooms((prev) =>
       prev.map((r) => {
         if (r.id !== roomId) return r;
@@ -1692,6 +1710,7 @@ export const EconomyProvider = ({ children }) => {
 
   const addRoomComment = useCallback(
     (roomId, postId, text) => {
+      if (!requireAuth('comment on a post')) return;
       if (!text.trim()) return;
       const commentId = `rc-${Date.now()}`;
       const cleanText = text.trim();
@@ -1756,6 +1775,7 @@ export const EconomyProvider = ({ children }) => {
   }, []);
 
   const toggleFeedLike = useCallback((postId) => {
+    if (!requireAuth('react to community posts')) return;
     setCommunityFeed((prev) =>
       prev.map((p) => {
         if (p.id !== postId) return p;
@@ -1830,6 +1850,9 @@ export const EconomyProvider = ({ children }) => {
         toasts,
         pushToast,
         dismissToast,
+        authPrompt,
+        setAuthPrompt,
+        requireAuth,
       }}
     >
       {children}

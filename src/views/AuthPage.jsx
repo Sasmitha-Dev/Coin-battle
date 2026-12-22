@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   LogIn,
   UserPlus,
@@ -21,8 +21,9 @@ import LoginIntroOverlay from '../components/LoginIntroOverlay';
 const AuthPage = () => {
   const { loginUser, signupUser } = useEconomy();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [isSignup, setIsSignup] = useState(false);
+  const [isSignup, setIsSignup] = useState(() => searchParams.get('mode') === 'signup');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

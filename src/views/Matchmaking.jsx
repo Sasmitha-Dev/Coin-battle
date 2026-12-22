@@ -9,7 +9,7 @@ import BetSlipModal from '../components/BetSlipModal';
 import GameIcon from '../components/GameIcon';
 
 const Matchmaking = () => {
-  const { bets } = useEconomy();
+  const { bets, requireAuth } = useEconomy();
   const navigate = useNavigate();
 
   const [selectedGame, setSelectedGame] = useState('all');
@@ -69,7 +69,7 @@ const Matchmaking = () => {
           >
             <Zap size={16} /> Quick Duel Demo
           </button>
-          <button className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
+          <button className="btn btn-primary" onClick={() => requireAuth('organize a bet') && setShowCreateModal(true)}>
             <PlusCircle size={17} /> Organize Bet
           </button>
         </div>

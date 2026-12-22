@@ -24,7 +24,7 @@ const itemVariants = {
 
 const Hero = () => {
   const navigate = useNavigate();
-  const { bets } = useEconomy();
+  const { bets, requireAuth } = useEconomy();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [activeBet, setActiveBet] = useState(null);
 
@@ -111,7 +111,7 @@ const Hero = () => {
             <button
               className="btn btn-outline"
               style={{ padding: '0.9rem 1.6rem', fontSize: '0.98rem' }}
-              onClick={() => setShowCreateModal(true)}
+              onClick={() => requireAuth('organize a bet') && setShowCreateModal(true)}
             >
               <PlusCircle size={18} />
               Organize a Bet
