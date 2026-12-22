@@ -36,7 +36,7 @@ const AdminPortal = () => {
         <Shield size={44} className="text-rose" style={{ margin: '0 auto 1rem' }} />
         <h2 style={{ marginBottom: '0.5rem' }}>Admin Access Required</h2>
         <p className="text-text-muted" style={{ marginBottom: '1.5rem' }}>
-          Sign in with an Admin account (or use the Admin Demo button on the Login page) to verify bank receipts and manage matches.
+          This portal is restricted to administrators configured directly in Supabase.
         </p>
         <button className="btn btn-primary" onClick={() => navigate('/login')}>
           Go to Login Page

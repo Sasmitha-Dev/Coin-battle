@@ -409,25 +409,28 @@ export const EconomyProvider = ({ children }) => {
     setLastDelta({ amount, key: Date.now() });
   }, []);
 
-  // Auth Actions (Supabase Auth + local fallback)
+  // Auth Actions (Supabase Auth; admin role is only granted via Supabase profiles.role)
   const loginUser = useCallback(
     async ({ email, password }) => {
       const cleanEmail = email.trim().toLowerCase();
-      const isAdminEmail = cleanEmail === 'admin@coinbattle.gg';
 
       if (supabase) {
         const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-        if (!error && data?.user) {
+        if (error) {
+          pushToast({ type: 'error', title: 'Login Failed', message: error.message });
+          return { ok: false, error: error.message };
+        }
+        if (data?.user) {
           setPlayerId(data.user.id);
           localStorage.setItem('cb_player_id', data.user.id);
           const { data: prof } = await supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
-          const role = prof?.role || (isAdminEmail ? 'admin' : 'user');
+          const role = prof?.role === 'admin' ? 'admin' : 'user';
           setProfile({
             name: prof?.name || cleanEmail.split('@')[0],
             email: cleanEmail,
             role,
             banned: Boolean(prof?.banned),
-            tier: prof?.tier || (role === 'admin' ? 'Arena Admin' : 'Pro Tier'),
+            tier: prof?.tier || 'Pro Tier',
             bio: prof?.bio || 'Competitive tactician & community bettor.',
             favoriteGame: prof?.favorite_game || 'valorant',
           });
@@ -441,36 +444,26 @@ export const EconomyProvider = ({ children }) => {
         }
       }
 
-      // Local / Demo login fallback so user can always sign in cleanly
-      const nextRole = isAdminEmail ? 'admin' : 'user';
-      const nextName = isAdminEmail ? 'ArenaAdmin' : cleanEmail.split('@')[0] || 'Player_One';
-      const nextId = isAdminEmail ? 'admin-demo' : playerId;
-      setPlayerId(nextId);
-      localStorage.setItem('cb_player_id', nextId);
+      // Local fallback only when Supabase client is not configured (never grants admin)
+      const nextName = cleanEmail.split('@')[0] || 'Player_One';
       setProfile((prev) => ({
         ...prev,
         name: nextName,
         email: cleanEmail,
-        role: nextRole,
-        tier: nextRole === 'admin' ? 'Arena Admin' : prev.tier,
+        role: 'user',
       }));
       setIsLoggedIn(true);
       localStorage.setItem('cb_logged_in', 'true');
-      pushToast({
-        type: 'success',
-        title: nextRole === 'admin' ? 'Admin Mode Active' : 'Signed In',
-        message: `Logged in as ${nextName}`,
-      });
+      pushToast({ type: 'success', title: 'Signed In', message: `Logged in as ${nextName}` });
       return { ok: true };
     },
-    [playerId, pushToast]
+    [pushToast]
   );
 
   const signupUser = useCallback(
-    async ({ username, email, password, asAdmin = false }) => {
+    async ({ username, email, password }) => {
       const cleanEmail = email.trim().toLowerCase();
       const cleanName = username.trim() || cleanEmail.split('@')[0];
-      const role = asAdmin || cleanEmail === 'admin@coinbattle.gg' ? 'admin' : 'user';
 
       if (supabase) {
         const { data, error } = await supabase.auth.signUp({
@@ -478,7 +471,11 @@ export const EconomyProvider = ({ children }) => {
           password,
           options: { data: { username: cleanName } },
         });
-        if (!error && data?.user) {
+        if (error) {
+          pushToast({ type: 'error', title: 'Sign Up Failed', message: error.message });
+          return { ok: false, error: error.message };
+        }
+        if (data?.user) {
           const uid = data.user.id;
           setPlayerId(uid);
           localStorage.setItem('cb_player_id', uid);
@@ -486,9 +483,9 @@ export const EconomyProvider = ({ children }) => {
             id: uid,
             email: cleanEmail,
             name: cleanName,
-            role,
+            role: 'user',
             banned: false,
-            tier: role === 'admin' ? 'Arena Admin' : 'Contender',
+            tier: 'Contender',
             bio: 'Competitive tactician & community bettor.',
             coin_balance: 1250,
           });
@@ -499,8 +496,8 @@ export const EconomyProvider = ({ children }) => {
         ...prev,
         name: cleanName,
         email: cleanEmail,
-        role,
-        tier: role === 'admin' ? 'Arena Admin' : 'Contender',
+        role: 'user',
+        tier: 'Contender',
       }));
       setIsLoggedIn(true);
       localStorage.setItem('cb_logged_in', 'true');

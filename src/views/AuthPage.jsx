@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { LogIn, UserPlus, Shield, Mail, Lock, User } from 'lucide-react';
+import { LogIn, UserPlus, Mail, Lock, User } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
 
 const AuthPage = () => {
@@ -27,13 +27,6 @@ const AuthPage = () => {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleQuickAdminDemo = async () => {
-    setSubmitting(true);
-    await loginUser({ email: 'admin@coinbattle.gg', password: 'admin-demo-login' });
-    setSubmitting(false);
-    navigate('/admin');
   };
 
   return (
@@ -149,29 +142,6 @@ const AuthPage = () => {
             }}
           >
             {isSignup ? 'Already have an account? Log in' : 'New to Coin Battle? Create an account'}
-          </button>
-        </div>
-
-        {/* Admin Demo Access */}
-        <div
-          style={{
-            marginTop: '1.5rem',
-            paddingTop: '1.25rem',
-            borderTop: '1px solid var(--color-border)',
-            textAlign: 'center',
-          }}
-        >
-          <p className="text-text-muted" style={{ fontSize: '0.76rem', marginBottom: '0.65rem' }}>
-            Testing payment verification or match settlement?
-          </p>
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{ width: '100%', fontSize: '0.84rem' }}
-            onClick={handleQuickAdminDemo}
-            disabled={submitting}
-          >
-            <Shield size={15} /> Sign In as Admin (Demo)
           </button>
         </div>
       </div>
