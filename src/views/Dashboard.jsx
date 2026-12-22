@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import {
   User,
   Trophy,
@@ -12,12 +13,14 @@ import {
   Check,
   Coins,
   Clock,
+  Shield,
 } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
 import AnimatedCounter from '../components/AnimatedCounter';
 
 const Dashboard = () => {
   const { coinBalance, profile, updateProfile, userBets, resolveUserBet, transactions } = useEconomy();
+  const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState(profile.name);
   const [draftBio, setDraftBio] = useState(profile.bio);
@@ -84,12 +87,22 @@ const Dashboard = () => {
                     fontWeight: 700,
                     padding: '0.18rem 0.6rem',
                     borderRadius: '999px',
-                    background: 'rgba(255, 200, 87, 0.16)',
+                    background: profile.role === 'admin' ? 'rgba(251, 191, 36, 0.2)' : 'rgba(255, 200, 87, 0.16)',
                     color: '#FFC857',
                   }}
                 >
-                  {profile.tier}
+                  {profile.role === 'admin' ? 'Arena Admin' : profile.tier}
                 </span>
+                {profile.role === 'admin' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ marginTop: '0.6rem', padding: '0.4rem 0.85rem', fontSize: '0.78rem', display: 'flex' }}
+                    onClick={() => navigate('/admin')}
+                  >
+                    <Shield size={14} /> Open Admin Portal
+                  </button>
+                )}
               </div>
             </div>
 

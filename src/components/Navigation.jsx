@@ -93,6 +93,7 @@ const Navigation = () => {
             <NavLink
               key={link.path}
               to={link.path}
+              title={link.name}
               className={`nav-link ${isActive ? 'active' : ''}`}
             >
               {isActive && (
