@@ -188,9 +188,15 @@ export const EconomyProvider = ({ children }) => {
         }
       } else {
         const resolvedRole = userRow?.role === 'admin' ? 'admin' : 'user';
-        const initialBal = typeof userRow?.coin_balance === 'number' ? userRow.coin_balance : 0;
+        const isBrandNew = !userRow;
+        const initialBal = isBrandNew ? 80 : typeof userRow?.coin_balance === 'number' ? userRow.coin_balance : 0;
+        const initialClaim = isBrandNew ? 'claimed' : null;
         const refCode = userRow?.referral_code || `CB-${uid.slice(0, 6).toUpperCase()}`;
         setCoinBalance(initialBal);
+        if (initialClaim) {
+          setLastDailyClaim(initialClaim);
+          localStorage.setItem('cb_daily_claim', initialClaim);
+        }
         setProfile({
           name: metaName,
           email: cleanEmail,
@@ -213,6 +219,7 @@ export const EconomyProvider = ({ children }) => {
           bio: 'Competitive tactician & community bettor.',
           favorite_game: 'valorant',
           coin_balance: initialBal,
+          last_daily_claim: initialClaim,
           referral_code: refCode,
         });
         if (!userRow) {
@@ -222,9 +229,10 @@ export const EconomyProvider = ({ children }) => {
             username: metaName,
             role: resolvedRole,
             status: 'active',
-            coin_balance: 0,
+            coin_balance: 80,
             referral_code: refCode,
           });
+          recordTransaction('bonus', 'Welcome 80 Cron Coins (Auto)', 80, uid);
         }
       }
     };
@@ -983,11 +991,30 @@ export const EconomyProvider = ({ children }) => {
         const target = allProfiles.find((p) => p.id === targetId);
         const nextBal = Math.max(0, (target?.coin_balance || 0) + delta);
         supabase.from('profiles').update({ coin_balance: nextBal }).eq('id', targetId);
+        supabase.from('users').update({ coin_balance: nextBal }).eq('id', targetId);
       }
-      pushToast({ type: 'success', title: 'Coins Updated', message: `Adjusted balance by +${delta} coins.` });
+      pushToast({ type: 'success', title: 'Cron Coins Updated', message: `Adjusted balance by +${delta} Cron Coins.` });
     },
     [addCoins, allProfiles, playerId, pushToast]
   );
+
+  // Admin: give +80 free Cron Coins to all existing users
+  const adminGive80All = useCallback(async () => {
+    setAllProfiles((prev) =>
+      prev.map((p) => {
+        const nextBal = (p.coin_balance || 0) + 80;
+        if (p.id === playerId) {
+          addCoins(80, 'Admin Free 80 Cron Coins', 'bonus');
+        }
+        if (supabase) {
+          supabase.from('profiles').update({ coin_balance: nextBal }).eq('id', p.id);
+          supabase.from('users').update({ coin_balance: nextBal }).eq('id', p.id);
+        }
+        return { ...p, coin_balance: nextBal };
+      })
+    );
+    pushToast({ type: 'success', title: '+80 Cron Coins Sent', message: 'Granted +80 free Cron Coins to all users.' });
+  }, [addCoins, playerId, pushToast]);
 
   const adminToggleBan = useCallback(
     (targetId) => {
@@ -1036,7 +1063,7 @@ export const EconomyProvider = ({ children }) => {
 
   const canClaimDaily = !lastDailyClaim;
 
-  // Redeem another user's Referral ID (+20 Cron Coins each, max 1 per user)
+  // Redeem another user's Referral ID (+20 Cron Coins to the redeemer only, strictly 1 time per account)
   const redeemReferralCode = useCallback(
     async (rawCode) => {
       if (!requireAuth('redeem a referral ID')) return { ok: false };
@@ -1044,9 +1071,23 @@ export const EconomyProvider = ({ children }) => {
       if (!cleanCode) return { ok: false, error: 'Please enter a referral ID.' };
 
       if (profile.referredBy) {
-        const msg = 'You have already redeemed a referral ID (limit 1 per account).';
-        pushToast({ type: 'warning', title: 'Already Redeemed', message: msg });
+        const msg = 'Already claimed (limit 1 referral per account).';
+        pushToast({ type: 'warning', title: 'Already claimed', message: msg });
         return { ok: false, error: msg };
+      }
+
+      if (supabase) {
+        const { data: freshMe } = await supabase
+          .from('profiles')
+          .select('referred_by')
+          .eq('id', playerId)
+          .maybeSingle();
+        if (freshMe?.referred_by) {
+          setProfile((prev) => ({ ...prev, referredBy: freshMe.referred_by }));
+          const msg = 'Already claimed (limit 1 referral per account).';
+          pushToast({ type: 'warning', title: 'Already claimed', message: msg });
+          return { ok: false, error: msg };
+        }
       }
 
       if (profile.referralCode && cleanCode === profile.referralCode.toUpperCase()) {
@@ -1059,7 +1100,7 @@ export const EconomyProvider = ({ children }) => {
       if (supabase) {
         const { data } = await supabase
           .from('profiles')
-          .select('id, name, coin_balance, referral_code, referred_by')
+          .select('id, name, referral_code')
           .eq('referral_code', cleanCode)
           .maybeSingle();
         referrer = data;
@@ -1076,18 +1117,7 @@ export const EconomyProvider = ({ children }) => {
         return { ok: false, error: msg };
       }
 
-      // Block mutual/reciprocal referrals: if the other user already used your referral ID
-      if (
-        profile.referralCode &&
-        referrer.referred_by &&
-        referrer.referred_by.toUpperCase() === profile.referralCode.toUpperCase()
-      ) {
-        const msg = 'Already claimed';
-        pushToast({ type: 'warning', title: 'Already claimed', message: 'You and this user already claimed a referral bonus together.' });
-        return { ok: false, error: msg };
-      }
-
-      // Credit +20 Cron Coins to current user & mark referredBy
+      // Credit +20 Cron Coins ONLY to the user who pasted the referral ID
       const nextBalance = coinBalance + 20;
       setCoinBalance(nextBalance);
       triggerDelta(20);
@@ -1096,34 +1126,13 @@ export const EconomyProvider = ({ children }) => {
       syncBalanceToSupabase(nextBalance, { referred_by: cleanCode });
 
       if (supabase) {
-        supabase.from('users').update({ referred_by: cleanCode, coin_balance: nextBalance }).eq('id', playerId);
-
-        // Credit +20 Cron Coins to the referrer
-        const refNextBal = (referrer.coin_balance || 0) + 20;
-        await supabase.from('profiles').update({ coin_balance: refNextBal }).eq('id', referrer.id);
-        await supabase.from('users').update({ coin_balance: refNextBal }).eq('id', referrer.id);
-        await supabase.from('transactions').insert({
-          id: `tx-ref-${Date.now()}`,
-          player_id: referrer.id,
-          type: 'bonus',
-          label: `Referral Reward from ${profile.name}`,
-          amount: 20,
-        });
-        await supabase.from('notifications').insert({
-          id: `notif-ref-${Date.now()}`,
-          target_player_id: referrer.id,
-          target_player_name: referrer.name || 'Player',
-          title: 'Referral Bonus: +20 Cron Coins!',
-          message: `${profile.name} used your referral ID (${cleanCode}). You both earned +20 Cron Coins!`,
-          type: 'private',
-          sender: 'Coin Battle',
-        });
+        await supabase.from('users').update({ referred_by: cleanCode, coin_balance: nextBalance }).eq('id', playerId);
       }
 
       pushToast({
         type: 'success',
         title: '+20 Cron Coins Earned!',
-        message: `You and ${referrer.name || 'your friend'} both received +20 Cron Coins!`,
+        message: `Referral ID ${cleanCode} applied to your account.`,
       });
       return { ok: true };
     },
@@ -1131,7 +1140,6 @@ export const EconomyProvider = ({ children }) => {
       allProfiles,
       coinBalance,
       playerId,
-      profile.name,
       profile.referralCode,
       profile.referredBy,
       pushToast,
@@ -2073,6 +2081,7 @@ export const EconomyProvider = ({ children }) => {
         adminAddUser,
         adminRemoveUser,
         adminAdjustCoins,
+        adminGive80All,
         adminToggleBan,
         events,
         createEvent,

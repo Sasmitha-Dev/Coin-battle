@@ -247,10 +247,10 @@ const Dashboard = () => {
       <div className="glass-panel" style={{ padding: '1.75rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem', alignItems: 'center' }}>
         <div>
           <h3 style={{ margin: '0 0 0.4rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Gift size={19} className="text-gold" /> Referral Rewards (+20 Cron Coins Each)
+            <Gift size={19} className="text-gold" /> Referral Rewards (+20 Cron Coins)
           </h3>
           <p className="text-text-muted" style={{ fontSize: '0.86rem', marginBottom: '0.85rem' }}>
-            Share your Referral ID with friends. When they enter it, you both receive <strong>+20 Cron Coins</strong> (limit 1 referral per user).
+            Paste another player&apos;s Referral ID once to receive <strong>+20 Cron Coins</strong> (1 referral per user). Share yours so friends can claim theirs too!
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
             <div

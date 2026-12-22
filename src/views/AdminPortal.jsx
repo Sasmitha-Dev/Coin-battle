@@ -42,6 +42,7 @@ const AdminPortal = () => {
     adminAddUser,
     adminRemoveUser,
     adminAdjustCoins,
+    adminGive80All,
     adminToggleBan,
     events,
     createEvent,
@@ -757,7 +758,12 @@ const AdminPortal = () => {
           </form>
 
           <div className="glass-panel" style={{ padding: '1.75rem', overflowX: 'auto' }}>
-            <h3 style={{ margin: '0 0 1.25rem' }}>Registered Users</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
+              <h3 style={{ margin: 0 }}>Registered Users</h3>
+              <button type="button" className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem' }} onClick={adminGive80All}>
+                <Coins size={14} /> Give All Users +80 Free Cron
+              </button>
+            </div>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--color-border)', textAlign: 'left', color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>
@@ -788,6 +794,9 @@ const AdminPortal = () => {
                         {(u.coin_balance ?? 0).toLocaleString()}
                       </td>
                       <td style={{ padding: '0.85rem 0.75rem', display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <button className="btn btn-outline" style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem' }} onClick={() => adminAdjustCoins(u.id, 80)}>
+                          +80 Free
+                        </button>
                         <button className="btn btn-outline" style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem' }} onClick={() => adminAdjustCoins(u.id, 100)}>
                           +100
                         </button>

@@ -59,11 +59,11 @@ BEGIN
   v_ref := 'CB-' || upper(left(NEW.id::text, 6));
 
   INSERT INTO public.users (id, email, username, role, status, coin_balance, referral_code)
-  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', 0, v_ref)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', 80, v_ref)
   ON CONFLICT (id) DO NOTHING;
 
-  INSERT INTO public.profiles (id, email, name, role, status, banned, tier, coin_balance, referral_code)
-  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', false, 'Contender', 0, v_ref)
+  INSERT INTO public.profiles (id, email, name, role, status, banned, tier, coin_balance, last_daily_claim, referral_code)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', false, 'Contender', 80, 'claimed', v_ref)
   ON CONFLICT (id) DO NOTHING;
 
   RETURN NEW;
