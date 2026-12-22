@@ -176,8 +176,8 @@ const Matchmaking = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.28, delay: Math.min(index * 0.04, 0.25) }}
-                  whileHover={{ y: -5 }}
-                  className="glass-card-interactive"
+                  whileHover={{ y: -5, rotateX: 2, rotateY: -2 }}
+                  className="glass-card-interactive match-card"
                   onClick={() => setActiveBet(bet)}
                   style={{
                     padding: '1.45rem',
@@ -252,10 +252,10 @@ const Matchmaking = () => {
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem', fontWeight: 600, marginBottom: '0.45rem' }}>
                       <span className="text-cyan">{optA.label}</span>
-                      <span className="text-purple">{optB.label}</span>
+                      <span className="text-rose">{optB.label}</span>
                     </div>
-                    <div style={{ height: '7px', borderRadius: '999px', background: 'rgba(168, 85, 247, 0.32)', overflow: 'hidden', marginBottom: '0.4rem' }}>
-                      <div style={{ width: `${pctA}%`, height: '100%', background: 'linear-gradient(90deg, #00f0ff, #38bdf8)' }} />
+                    <div style={{ height: '7px', borderRadius: '999px', background: 'var(--color-rose)', overflow: 'hidden', marginBottom: '0.4rem' }}>
+                      <div style={{ width: `${pctA}%`, height: '100%', background: 'var(--color-cyan)' }} />
                     </div>
                     <div className="font-mono text-text-muted" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
                       <span>{pctA}% ({optA.pool.toLocaleString()})</span>
