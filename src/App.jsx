@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import Navigation from './components/Navigation';
 import BackgroundFX from './components/BackgroundFX';
@@ -40,6 +40,7 @@ const AnimatedRoutes = () => {
           <Route path="/login" element={<AuthPage />} />
           <Route path="/admin" element={<AdminPortal />} />
           <Route path="/rooms" element={<GameRooms />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </motion.div>
     </AnimatePresence>

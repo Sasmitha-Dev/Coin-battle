@@ -75,6 +75,9 @@ const Footer = () => {
             <Link to="/matchmaking" className="text-text-muted" style={{ textDecoration: 'none' }}>
               Bet Arena
             </Link>
+            <Link to="/rooms" className="text-text-muted" style={{ textDecoration: 'none' }}>
+              Game Rooms
+            </Link>
             <Link to="/community" className="text-text-muted" style={{ textDecoration: 'none' }}>
               Community & Leaderboard
             </Link>

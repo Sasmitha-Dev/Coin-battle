@@ -82,7 +82,7 @@ const CoinStore = () => {
     if (!selectedPackage || !senderBank.trim() || !receiptName) return;
 
     requestConfirm({
-      message: `Submit bank transfer receipt (Ref: ${referenceCode}) for ${selectedPackage.amount.toLocaleString()} Cron Coins?`,
+      message: `Submit bank transfer receipt (Ref: ${referenceCode}) for ${selectedPackage.amount.toLocaleString()} Coin Battle Coins?`,
       onConfirm: () => {
         submitPaymentRequest({
           packageName: selectedPackage.name,
@@ -110,10 +110,10 @@ const CoinStore = () => {
     >
       <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
         <h1 className="text-gradient" style={{ fontSize: 'clamp(2rem, 4vw, 2.8rem)', marginBottom: '0.6rem' }}>
-          Cron Coin Store & Bank Top-Up
+          Coin Store & Bank Top-Up
         </h1>
         <p className="text-text-muted" style={{ fontSize: '1rem', maxWidth: '600px', margin: '0 auto 1.5rem' }}>
-          Select a Cron Coin package, transfer directly to our bank account, and upload your receipt for Admin verification.
+          Select a Coin Battle package, transfer directly to our bank account, and upload your receipt for Admin verification.
         </p>
 
         {/* Daily Free Drop Banner */}

@@ -256,7 +256,7 @@ const BetSlipModal = ({ bet, onClose }) => {
             <span className="text-text-muted font-mono">Total Pool: {totalPool.toLocaleString()} Coins</span>
             <span className="text-purple font-mono">{optB.label} ({pctB}%)</span>
           </div>
-          <div style={{ height: '8px', borderRadius: '999px', background: 'rgba(168, 85, 247, 0.35)', overflow: 'hidden', display: 'flex' }}>
+          <div style={{ height: '8px', borderRadius: '999px', background: 'rgba(251, 191, 36, 0.35)', overflow: 'hidden', display: 'flex' }}>
             <motion.div
               initial={{ width: '50%' }}
               animate={{ width: `${pctA}%` }}
@@ -284,10 +284,10 @@ const BetSlipModal = ({ bet, onClose }) => {
                   borderRadius: '12px',
                   cursor: 'pointer',
                   textAlign: 'left',
-                  background: isSelected ? 'rgba(0, 240, 255, 0.1)' : 'rgba(255, 255, 255, 0.03)',
+                  background: isSelected ? (idx === 0 ? 'rgba(255, 107, 0, 0.14)' : 'rgba(251, 191, 36, 0.14)') : 'var(--color-bg)',
                   border: `2px solid ${isSelected ? accent : 'var(--color-border)'}`,
-                  boxShadow: isSelected ? `0 0 20px ${idx === 0 ? 'rgba(0,240,255,0.2)' : 'rgba(168,85,247,0.22)'}` : 'none',
-                  color: '#fff',
+                  boxShadow: isSelected ? `0 8px 20px -6px ${idx === 0 ? 'rgba(255, 107, 0, 0.3)' : 'rgba(251, 191, 36, 0.3)'}` : 'none',
+                  color: 'var(--color-text)',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>

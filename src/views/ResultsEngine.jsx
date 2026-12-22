@@ -89,7 +89,7 @@ const ResultsEngine = () => {
                 display: 'inline-flex',
                 padding: '1.35rem',
                 borderRadius: '50%',
-                background: isVictory ? 'rgba(0, 240, 255, 0.12)' : 'rgba(244, 63, 94, 0.12)',
+                background: isVictory ? 'rgba(255, 107, 0, 0.14)' : 'rgba(244, 63, 94, 0.12)',
                 marginBottom: '1.5rem',
               }}
             >
