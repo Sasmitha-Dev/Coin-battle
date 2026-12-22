@@ -536,7 +536,11 @@ export const EconomyProvider = ({ children }) => {
   );
 
   const triggerDelta = useCallback((amount) => {
-    setLastDelta({ amount, key: Date.now() });
+    const key = Date.now();
+    setLastDelta({ amount, key });
+    setTimeout(() => {
+      setLastDelta((curr) => (curr && curr.key === key ? null : curr));
+    }, 2000);
   }, []);
 
   // Auth Actions (Supabase Auth; admin role is only granted via Supabase profiles.role)
@@ -994,6 +998,7 @@ export const EconomyProvider = ({ children }) => {
   );
 
   const claimDailyBonus = useCallback(() => {
+    if (!requireAuth('claim free Cron Coins')) return false;
     const today = new Date().toDateString();
     if (lastDailyClaim === today) {
       pushToast({
