@@ -93,30 +93,13 @@ export const EconomyProvider = ({ children }) => {
   );
 
   const [allProfiles, setAllProfiles] = useState(() =>
-    loadStorage('cb_all_profiles', [
-      { id: 'player-one', name: 'Player_One', email: 'player@coinbattle.gg', role: 'user', banned: false, coin_balance: 1250 },
-      { id: 'admin-demo', name: 'ArenaAdmin', email: 'admin@coinbattle.gg', role: 'admin', banned: false, coin_balance: 99999 },
-    ])
+    loadStorage('cb_all_profiles', []).filter(
+      (u) => u.id !== 'player-one' && u.id !== 'admin-demo' && u.email !== 'player@coinbattle.gg' && u.email !== 'admin@coinbattle.gg'
+    )
   );
 
   const [paymentRequests, setPaymentRequests] = useState(() =>
-    loadStorage('cb_payment_requests', [
-      {
-        id: 'pay-demo-1',
-        playerId: 'player-one',
-        playerName: 'Player_One',
-        packageName: 'Pro Vault',
-        coinAmount: 1000,
-        priceLabel: '$6.99',
-        referenceCode: 'CB-8492',
-        senderBank: 'Commercial Bank',
-        receiptName: 'receipt_8492.png',
-        receiptData: '',
-        note: 'Transferred via online banking',
-        status: 'waiting for payment verification',
-        createdAt: '12m ago',
-      },
-    ])
+    loadStorage('cb_payment_requests', []).filter((r) => r.id !== 'pay-demo-1')
   );
 
   const [bets, setBets] = useState(() => loadStorage('cb_bets', INITIAL_BETS));
@@ -287,12 +270,13 @@ export const EconomyProvider = ({ children }) => {
           }
         }
 
-        // 2. All Profiles (for Admin Portal)
+        // 2. All Profiles (for Admin Portal, only real users with email or admin role)
         const { data: allProfRows } = await supabase
           .from('profiles')
           .select('*')
+          .neq('email', '')
           .order('coin_balance', { ascending: false });
-        if (allProfRows && allProfRows.length > 0 && !cancelled) {
+        if (allProfRows && !cancelled) {
           setAllProfiles(allProfRows);
         }
 
