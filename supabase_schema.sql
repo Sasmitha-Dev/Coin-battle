@@ -3,12 +3,25 @@
 -- Run this entire script in your Supabase Dashboard -> SQL Editor.
 -- ============================================================================
 
--- 1. Player Profiles & Wallets (supports user & admin roles)
+-- 1. Users Table (tracks role: 'admin' | 'user' and status: 'active' | 'suspended' | 'banned')
+CREATE TABLE IF NOT EXISTS public.users (
+  id TEXT PRIMARY KEY,
+  email TEXT UNIQUE,
+  username TEXT NOT NULL DEFAULT 'Player_One',
+  role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'banned')),
+  coin_balance INTEGER NOT NULL DEFAULT 1250,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 1b. Player Profiles & Wallets (linked to users)
 CREATE TABLE IF NOT EXISTS public.profiles (
   id TEXT PRIMARY KEY,
   email TEXT,
   name TEXT NOT NULL DEFAULT 'Player_One',
-  role TEXT NOT NULL DEFAULT 'user', -- 'user' | 'admin'
+  role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'banned')),
   banned BOOLEAN NOT NULL DEFAULT false,
   tier TEXT NOT NULL DEFAULT 'Pro Tier',
   bio TEXT NOT NULL DEFAULT 'Competitive tactician & community bettor.',
@@ -20,7 +33,38 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS email TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT false;
+
+-- Auto-create rows in public.users and public.profiles when a user signs up in Supabase Auth
+CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_name TEXT;
+BEGIN
+  v_name := COALESCE(NEW.raw_user_meta_data->>'username', split_part(NEW.email, '@', 1), 'Player_One');
+
+  INSERT INTO public.users (id, email, username, role, status, coin_balance)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', 1250)
+  ON CONFLICT (id) DO NOTHING;
+
+  INSERT INTO public.profiles (id, email, name, role, status, banned, tier, coin_balance)
+  VALUES (NEW.id::text, NEW.email, v_name, 'user', 'active', false, 'Contender', 1250)
+  ON CONFLICT (id) DO NOTHING;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_new_auth_user();
 
 -- 2. Bank Transfer Coin Purchase Requests (Manual Verification Queue)
 CREATE TABLE IF NOT EXISTS public.payment_requests (
@@ -115,6 +159,7 @@ CREATE TABLE IF NOT EXISTS public.community_posts (
 -- ============================================================================
 -- Enable Row Level Security (RLS)
 -- ============================================================================
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bets ENABLE ROW LEVEL SECURITY;
@@ -122,6 +167,10 @@ ALTER TABLE public.bet_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_bets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.community_posts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public users access" ON public.users;
+CREATE POLICY "Public users access" ON public.users
+  FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Public profiles access" ON public.profiles;
 CREATE POLICY "Public profiles access" ON public.profiles

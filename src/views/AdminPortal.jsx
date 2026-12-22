@@ -398,18 +398,25 @@ const AdminPortal = () => {
               <tr style={{ borderBottom: '1px solid var(--color-border)', textAlign: 'left', color: 'var(--color-text-muted)', fontSize: '0.82rem' }}>
                 <th style={{ padding: '0.75rem' }}>Player</th>
                 <th style={{ padding: '0.75rem' }}>Role</th>
+                <th style={{ padding: '0.75rem' }}>Status</th>
                 <th style={{ padding: '0.75rem' }}>Balance</th>
                 <th style={{ padding: '0.75rem' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {allProfiles.map((u) => (
+              {allProfiles.map((u) => {
+                const userStatus = u.status || (u.banned ? 'banned' : 'active');
+                const statusColor = userStatus === 'active' ? 'var(--color-emerald)' : 'var(--color-rose)';
+                return (
                 <tr key={u.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
                   <td style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>
-                    {u.name} {u.banned && <span className="text-rose" style={{ fontSize: '0.75rem' }}>(BANNED)</span>}
+                    {u.name}
                   </td>
                   <td style={{ padding: '0.85rem 0.75rem', textTransform: 'uppercase', fontSize: '0.8rem', color: u.role === 'admin' ? 'var(--color-gold)' : 'var(--color-text-muted)' }}>
                     {u.role || 'user'}
+                  </td>
+                  <td style={{ padding: '0.85rem 0.75rem', textTransform: 'uppercase', fontSize: '0.78rem', fontWeight: 700, color: statusColor }}>
+                    {userStatus}
                   </td>
                   <td className="font-mono text-gold" style={{ padding: '0.85rem 0.75rem', fontWeight: 700 }}>
                     <Coins size={14} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
@@ -432,7 +439,8 @@ const AdminPortal = () => {
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

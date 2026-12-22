@@ -484,15 +484,20 @@ export const EconomyProvider = ({ children }) => {
         return { ok: false, error: msg };
       }
 
-      const { data: prof, error: profErr } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', data.user.id)
-        .maybeSingle();
+      const [{ data: prof, error: profErr }, { data: userRow }] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle(),
+        supabase.from('users').select('*').eq('id', data.user.id).maybeSingle(),
+      ]);
 
-      if (profErr || prof?.role !== 'admin') {
+      const resolvedRole = userRow?.role === 'admin' || prof?.role === 'admin' ? 'admin' : 'user';
+      const resolvedStatus = userRow?.status || prof?.status || 'active';
+
+      if ((profErr && !userRow) || resolvedRole !== 'admin' || resolvedStatus !== 'active') {
         await supabase.auth.signOut().catch(() => {});
-        const msg = 'Access denied: this account does not have admin role in Supabase.';
+        const msg =
+          resolvedStatus !== 'active'
+            ? `Admin account status is "${resolvedStatus}".`
+            : 'Access denied: this account does not have admin role in Supabase.';
         pushToast({ type: 'error', title: 'Not Authorized', message: msg });
         return { ok: false, error: msg };
       }
@@ -500,13 +505,14 @@ export const EconomyProvider = ({ children }) => {
       setPlayerId(data.user.id);
       localStorage.setItem('cb_player_id', data.user.id);
       setProfile({
-        name: prof.name || cleanEmail.split('@')[0],
+        name: prof?.name || userRow?.username || cleanEmail.split('@')[0],
         email: cleanEmail,
         role: 'admin',
-        banned: Boolean(prof.banned),
-        tier: prof.tier || 'Arena Admin',
-        bio: prof.bio || 'Coin Battle Administrator',
-        favoriteGame: prof.favorite_game || 'valorant',
+        status: resolvedStatus,
+        banned: Boolean(prof?.banned),
+        tier: prof?.tier || 'Arena Admin',
+        bio: prof?.bio || 'Coin Battle Administrator',
+        favoriteGame: prof?.favorite_game || 'valorant',
       });
       if (typeof prof.coin_balance === 'number') {
         setCoinBalance(prof.coin_balance);
@@ -806,13 +812,15 @@ export const EconomyProvider = ({ children }) => {
         prev.map((p) => {
           if (p.id !== targetId) return p;
           const nextBanned = !p.banned;
+          const nextStatus = nextBanned ? 'banned' : 'active';
           if (supabase) {
-            supabase.from('profiles').update({ banned: nextBanned }).eq('id', targetId);
+            supabase.from('profiles').update({ banned: nextBanned, status: nextStatus }).eq('id', targetId);
+            supabase.from('users').update({ status: nextStatus }).eq('id', targetId);
           }
-          return { ...p, banned: nextBanned };
+          return { ...p, banned: nextBanned, status: nextStatus };
         })
       );
-      pushToast({ type: 'info', title: 'Player Status Updated', message: 'Ban status toggled.' });
+      pushToast({ type: 'info', title: 'Player Status Updated', message: 'User status updated.' });
     },
     [pushToast]
   );
