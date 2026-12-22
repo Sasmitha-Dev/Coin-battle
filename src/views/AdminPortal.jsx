@@ -1040,7 +1040,7 @@ const AdminPortal = () => {
               exit={{ scale: 0.92 }}
               onClick={(e) => e.stopPropagation()}
               className="glass-panel modal-card"
-              style={{ width: '100%', maxWidth: '460px', position: 'relative' }}
+              style={{ width: '100%', maxWidth: '540px', position: 'relative' }}
             >
               <button onClick={() => setEditingItem(null)} style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}>
                 <X size={18} />
@@ -1058,14 +1058,59 @@ const AdminPortal = () => {
                   }
                   setEditingItem(null);
                 }}
-                style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+                style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
               >
-                <input className="cb-input" value={editingItem.title} onChange={(e) => setEditingItem((p) => ({ ...p, title: e.target.value }))} placeholder="Title" required />
-                <input className="cb-input" value={editingItem.sub} onChange={(e) => setEditingItem((p) => ({ ...p, sub: e.target.value }))} placeholder={editingItem.kind === 'notice' ? 'Message' : 'Schedule'} required />
-                {editingItem.kind !== 'notice' && (
-                  <input className="cb-input" value={editingItem.extra} onChange={(e) => setEditingItem((p) => ({ ...p, extra: e.target.value }))} placeholder={editingItem.kind === 'match' ? 'Live Stream URL' : 'Description'} />
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem', fontWeight: 600 }}>
+                    {editingItem.kind === 'match' ? 'Match Title' : editingItem.kind === 'event' ? 'Event Title' : 'Notice Title'}
+                  </label>
+                  <input className="cb-input" value={editingItem.title} onChange={(e) => setEditingItem((p) => ({ ...p, title: e.target.value }))} placeholder="Enter title" required />
+                </div>
+
+                {editingItem.kind === 'notice' ? (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem', fontWeight: 600 }}>
+                      Notice Message / Description
+                    </label>
+                    <textarea
+                      className="cb-textarea"
+                      rows={5}
+                      style={{ minHeight: '130px', resize: 'vertical' }}
+                      value={editingItem.sub}
+                      onChange={(e) => setEditingItem((p) => ({ ...p, sub: e.target.value }))}
+                      placeholder="Write full notice details..."
+                      required
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem', fontWeight: 600 }}>
+                        Schedule / Date &amp; Time
+                      </label>
+                      <input className="cb-input" value={editingItem.sub} onChange={(e) => setEditingItem((p) => ({ ...p, sub: e.target.value }))} placeholder="e.g. Saturday 8:00 PM or LIVE NOW" required />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem', fontWeight: 600 }}>
+                        {editingItem.kind === 'match' ? 'Live Stream Link (YouTube, Facebook Live, Twitch)' : 'Event Description & Rules'}
+                      </label>
+                      {editingItem.kind === 'match' ? (
+                        <input className="cb-input" type="url" value={editingItem.extra} onChange={(e) => setEditingItem((p) => ({ ...p, extra: e.target.value }))} placeholder="https://youtube.com/live/..." />
+                      ) : (
+                        <textarea
+                          className="cb-textarea"
+                          rows={5}
+                          style={{ minHeight: '130px', resize: 'vertical' }}
+                          value={editingItem.extra}
+                          onChange={(e) => setEditingItem((p) => ({ ...p, extra: e.target.value }))}
+                          placeholder="Write full event description, rules, and prize details..."
+                        />
+                      )}
+                    </div>
+                  </>
                 )}
-                <button type="submit" className="btn btn-primary">
+
+                <button type="submit" className="btn btn-primary" style={{ marginTop: '0.25rem' }}>
                   <Check size={15} /> Save Changes
                 </button>
               </form>
