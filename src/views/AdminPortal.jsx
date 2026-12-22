@@ -1,22 +1,26 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
 import {
   Shield,
   CheckCircle2,
   XCircle,
   Eye,
+  EyeOff,
   Swords,
   Users,
   Landmark,
   X,
   Coins,
+  Mail,
+  Lock,
+  AlertCircle,
 } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
 
 const AdminPortal = () => {
   const {
     profile,
+    loginAdmin,
     paymentRequests,
     verifyPaymentRequest,
     bets,
@@ -25,23 +29,161 @@ const AdminPortal = () => {
     adminAdjustCoins,
     adminToggleBan,
   } = useEconomy();
-  const navigate = useNavigate();
 
   const [tab, setTab] = useState('payments'); // 'payments' | 'matches' | 'users'
   const [previewReceipt, setPreviewReceipt] = useState(null);
 
+  // Admin Login Card state (login-only, no signup)
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  const handleAdminLogin = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setLoggingIn(true);
+    try {
+      const res = await loginAdmin({ email: adminEmail, password: adminPassword });
+      if (!res?.ok && res?.error) {
+        setAuthError(res.error);
+      }
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
   if (profile.role !== 'admin') {
     return (
-      <div className="glass-panel" style={{ maxWidth: '500px', margin: '4rem auto', padding: '2.5rem', textAlign: 'center' }}>
-        <Shield size={44} className="text-rose" style={{ margin: '0 auto 1rem' }} />
-        <h2 style={{ marginBottom: '0.5rem' }}>Admin Access Required</h2>
-        <p className="text-text-muted" style={{ marginBottom: '1.5rem' }}>
-          This portal is restricted to administrators configured directly in Supabase.
-        </p>
-        <button className="btn btn-primary" onClick={() => navigate('/login')}>
-          Go to Login Page
-        </button>
-      </div>
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        style={{
+          minHeight: '68vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '1rem',
+        }}
+      >
+        <div
+          className="glass-panel"
+          style={{
+            maxWidth: '440px',
+            width: '100%',
+            padding: '2.25rem',
+            border: '1px solid rgba(251, 191, 36, 0.35)',
+            boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.9)',
+          }}
+        >
+          <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+            <div
+              style={{
+                width: '56px',
+                height: '56px',
+                margin: '0 auto 0.9rem',
+                borderRadius: '14px',
+                background: 'rgba(251, 191, 36, 0.12)',
+                border: '1px solid rgba(251, 191, 36, 0.45)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--color-gold)',
+                boxShadow: '0 0 24px rgba(251, 191, 36, 0.2)',
+              }}
+            >
+              <Shield size={26} />
+            </div>
+            <h1 style={{ fontSize: '1.75rem', marginBottom: '0.35rem' }}>Admin Portal Login</h1>
+            <p className="text-text-muted" style={{ fontSize: '0.86rem' }}>
+              Sign in with an existing Supabase administrator account. New admin accounts cannot be created here.
+            </p>
+          </div>
+
+          {authError && (
+            <div
+              style={{
+                marginBottom: '1rem',
+                padding: '0.75rem 0.9rem',
+                borderRadius: '8px',
+                background: 'rgba(251, 59, 127, 0.12)',
+                border: '1px solid rgba(251, 59, 127, 0.4)',
+                color: 'var(--color-rose)',
+                fontSize: '0.84rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+              }}
+            >
+              <AlertCircle size={16} style={{ flexShrink: 0 }} />
+              <span>{authError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleAdminLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div>
+              <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.3rem' }}>
+                <Mail size={13} /> Admin Email
+              </label>
+              <input
+                type="email"
+                className="cb-input"
+                placeholder="admin@yourdomain.com"
+                value={adminEmail}
+                onChange={(e) => setAdminEmail(e.target.value)}
+                required
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.3rem' }}>
+                <Lock size={13} /> Password
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className="cb-input"
+                  placeholder="Enter admin password"
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  style={{ paddingRight: '2.6rem' }}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  style={{
+                    position: 'absolute',
+                    right: '0.75rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--color-text-muted)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                  }}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary"
+              style={{ width: '100%', marginTop: '0.35rem' }}
+              disabled={loggingIn}
+            >
+              <Shield size={16} />
+              {loggingIn ? 'Verifying Admin...' : 'Sign In to Admin Portal'}
+            </button>
+          </form>
+        </div>
+      </motion.div>
     );
   }
 

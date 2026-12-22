@@ -460,6 +460,69 @@ export const EconomyProvider = ({ children }) => {
     [pushToast]
   );
 
+  // Dedicated Admin Portal login: login-only, verifies role === 'admin' in Supabase
+  const loginAdmin = useCallback(
+    async ({ email, password }) => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!supabase) {
+        pushToast({
+          type: 'error',
+          title: 'Supabase Required',
+          message: 'Admin login requires an active Supabase connection.',
+        });
+        return { ok: false, error: 'Supabase not configured.' };
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+
+      if (error || !data?.user) {
+        const msg = error?.message || 'Invalid admin credentials.';
+        pushToast({ type: 'error', title: 'Admin Login Failed', message: msg });
+        return { ok: false, error: msg };
+      }
+
+      const { data: prof, error: profErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', data.user.id)
+        .maybeSingle();
+
+      if (profErr || prof?.role !== 'admin') {
+        await supabase.auth.signOut().catch(() => {});
+        const msg = 'Access denied: this account does not have admin role in Supabase.';
+        pushToast({ type: 'error', title: 'Not Authorized', message: msg });
+        return { ok: false, error: msg };
+      }
+
+      setPlayerId(data.user.id);
+      localStorage.setItem('cb_player_id', data.user.id);
+      setProfile({
+        name: prof.name || cleanEmail.split('@')[0],
+        email: cleanEmail,
+        role: 'admin',
+        banned: Boolean(prof.banned),
+        tier: prof.tier || 'Arena Admin',
+        bio: prof.bio || 'Coin Battle Administrator',
+        favoriteGame: prof.favorite_game || 'valorant',
+      });
+      if (typeof prof.coin_balance === 'number') {
+        setCoinBalance(prof.coin_balance);
+      }
+      setIsLoggedIn(true);
+      localStorage.setItem('cb_logged_in', 'true');
+      pushToast({
+        type: 'success',
+        title: 'Admin Authenticated',
+        message: `Welcome back, ${prof.name || cleanEmail}`,
+      });
+      return { ok: true };
+    },
+    [pushToast]
+  );
+
   const signupUser = useCallback(
     async ({ username, email, password }) => {
       const cleanEmail = email.trim().toLowerCase();
@@ -1253,6 +1316,7 @@ export const EconomyProvider = ({ children }) => {
         playerId,
         isLoggedIn,
         loginUser,
+        loginAdmin,
         signupUser,
         logoutUser,
         coinBalance,
