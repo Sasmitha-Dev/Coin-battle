@@ -44,6 +44,7 @@ const AdminPortal = () => {
     updateBet,
     postponeBet,
     deleteBet,
+    canManageEntity,
     allProfiles,
     adminAddUser,
     adminRemoveUser,
@@ -729,9 +730,15 @@ const AdminPortal = () => {
                       <span className="font-mono" style={{ fontWeight: 700, color: b.status === 'settled' ? 'var(--color-emerald)' : 'var(--color-rose)' }}>
                         {b.status.toUpperCase()}
                       </span>
-                      <button className="btn btn-ghost" style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => deleteBet(b.id)}>
-                        <Trash2 size={13} /> Delete
-                      </button>
+                      {canManageEntity(b) && (
+                        <button
+                          className="btn btn-ghost"
+                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', color: 'var(--color-rose)' }}
+                          onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete match "${b.title}"?`, onConfirm: () => deleteBet(b.id) })}
+                        >
+                          <Trash2 size={13} /> Delete
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
@@ -741,18 +748,22 @@ const AdminPortal = () => {
                       <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-cyan)' }} onClick={() => requestConfirm({ message: `Settle "${b.title}" with ${b.options[1].label} as Winner?`, onConfirm: () => adminSettleBet(b.id, b.options[1].id) })}>
                         {b.options[1].label} Won
                       </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }} onClick={() => setEditingItem({ kind: 'match', id: b.id, title: b.title, sub: b.startsAt, extra: b.liveUrl || '' })}>
-                        <Edit3 size={13} /> Edit
-                      </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ message: `Postpone "${b.title}" and notify all users?`, onConfirm: () => postponeBet(b.id) })}>
-                        <Clock size={13} /> Postpone
-                      </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel "${b.title}", refund active bets, and notify all users?`, onConfirm: () => adminCancelBet(b.id) })}>
-                        <Ban size={13} /> Cancel
-                      </button>
-                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete match "${b.title}"?`, onConfirm: () => deleteBet(b.id) })}>
-                        <Trash2 size={13} />
-                      </button>
+                      {canManageEntity(b) && (
+                        <>
+                          <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }} onClick={() => setEditingItem({ kind: 'match', id: b.id, title: b.title, sub: b.startsAt, extra: b.liveUrl || '' })}>
+                            <Edit3 size={13} /> Edit
+                          </button>
+                          <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ message: `Postpone "${b.title}" and notify all users?`, onConfirm: () => postponeBet(b.id) })}>
+                            <Clock size={13} /> Postpone
+                          </button>
+                          <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel "${b.title}", refund active bets, and notify all users?`, onConfirm: () => adminCancelBet(b.id) })}>
+                            <Ban size={13} /> Cancel
+                          </button>
+                          <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete match "${b.title}"?`, onConfirm: () => deleteBet(b.id) })}>
+                            <Trash2 size={13} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
@@ -802,24 +813,26 @@ const AdminPortal = () => {
                   </div>
                   <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>{ev.startsAt} • Prize: {ev.prizePool.toLocaleString()} Cron Coins</div>
                   <p className="text-text-muted" style={{ fontSize: '0.84rem' }}>{ev.description}</p>
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: 'auto' }}>
-                    <button className="btn btn-ghost" style={{ fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => setEditingItem({ kind: 'event', id: ev.id, title: ev.title, sub: ev.startsAt, extra: ev.description })}>
-                      <Edit3 size={13} /> Edit
-                    </button>
-                    {ev.status !== 'cancelled' && (
-                      <>
-                        <button className="btn btn-ghost" style={{ color: 'var(--color-gold)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ message: `Postpone event "${ev.title}" and notify all users?`, onConfirm: () => postponeEvent(ev.id) })}>
-                          <Clock size={13} /> Postpone
-                        </button>
-                        <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel event "${ev.title}" and notify all users?`, onConfirm: () => cancelEvent(ev.id) })}>
-                          <Ban size={13} /> Cancel
-                        </button>
-                      </>
-                    )}
-                    <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete event "${ev.title}"?`, onConfirm: () => deleteEvent(ev.id) })}>
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
+                  {canManageEntity(ev) && (
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: 'auto' }}>
+                      <button className="btn btn-ghost" style={{ fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => setEditingItem({ kind: 'event', id: ev.id, title: ev.title, sub: ev.startsAt, extra: ev.description })}>
+                        <Edit3 size={13} /> Edit
+                      </button>
+                      {ev.status !== 'cancelled' && (
+                        <>
+                          <button className="btn btn-ghost" style={{ color: 'var(--color-gold)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ message: `Postpone event "${ev.title}" and notify all users?`, onConfirm: () => postponeEvent(ev.id) })}>
+                            <Clock size={13} /> Postpone
+                          </button>
+                          <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel event "${ev.title}" and notify all users?`, onConfirm: () => cancelEvent(ev.id) })}>
+                            <Ban size={13} /> Cancel
+                          </button>
+                        </>
+                      )}
+                      <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete event "${ev.title}"?`, onConfirm: () => deleteEvent(ev.id) })}>
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

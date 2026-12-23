@@ -176,7 +176,14 @@ CREATE TABLE IF NOT EXISTS public.community_posts (
 
 -- Live URL on bets & moderation flag on bet_comments
 ALTER TABLE public.bets ADD COLUMN IF NOT EXISTS live_url TEXT DEFAULT '';
+ALTER TABLE public.bets ADD COLUMN IF NOT EXISTS creator_id TEXT;
+ALTER TABLE public.bets ADD COLUMN IF NOT EXISTS managers JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE public.bet_comments ADD COLUMN IF NOT EXISTS is_hidden BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS creator_id TEXT;
+ALTER TABLE public.events ADD COLUMN IF NOT EXISTS managers JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.game_rooms ADD COLUMN IF NOT EXISTS creator_id TEXT;
+ALTER TABLE public.game_rooms ADD COLUMN IF NOT EXISTS managers JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.room_posts ADD COLUMN IF NOT EXISTS creator_id TEXT;
 
 -- 8. Admin-Organized Events
 CREATE TABLE IF NOT EXISTS public.events (

@@ -38,10 +38,16 @@ const GameRooms = () => {
     cancelGameRoom,
     deleteGameRoom,
     addRoomPost,
+    updateRoomPost,
+    deleteRoomPost,
     reactToRoomPost,
     moderateRoomReaction,
     addRoomComment,
     moderateRoomComment,
+    isEntityHost,
+    canManageEntity,
+    addEntityManager,
+    removeEntityManager,
     events,
     games,
     coinBalance,
@@ -71,6 +77,11 @@ const GameRooms = () => {
 
   // Per-post comment inputs
   const [commentInputs, setCommentInputs] = useState({});
+  const [roomManagerInput, setRoomManagerInput] = useState('');
+  const [editingPostId, setEditingPostId] = useState(null);
+  const [editPostTitle, setEditPostTitle] = useState('');
+  const [editPostDetails, setEditPostDetails] = useState('');
+  const [editPostPosterUrl, setEditPostPosterUrl] = useState('');
 
   const selectableGames = games.filter((g) => g.id !== 'all');
   const q = searchQuery.trim().toLowerCase();
@@ -90,8 +101,8 @@ const GameRooms = () => {
   const activeRoom =
     filteredRooms.find((r) => r.id === selectedRoomId) || filteredRooms[0] || null;
 
-  const isOrganizerOrAdmin =
-    activeRoom && (profile.role === 'admin' || activeRoom.organizer === profile.name);
+  const isRoomHost = activeRoom && isEntityHost(activeRoom);
+  const isOrganizerOrAdmin = activeRoom && canManageEntity(activeRoom);
 
   const handleCreateRoom = (e) => {
     e.preventDefault();
@@ -330,6 +341,62 @@ const GameRooms = () => {
                       <button type="button" className="btn btn-ghost" style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete room "${activeRoom.name}"?`, onConfirm: () => deleteGameRoom(activeRoom.id) })}>
                         <Trash2 size={13} /> Delete
                       </button>
+
+                      {isRoomHost && (
+                        <div style={{ width: '100%', marginTop: '0.55rem', paddingTop: '0.55rem', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                          <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <input
+                              className="cb-input"
+                              style={{ flex: 1, minWidth: '180px', padding: '0.38rem 0.65rem', fontSize: '0.78rem' }}
+                              value={roomManagerInput}
+                              onChange={(e) => setRoomManagerInput(e.target.value)}
+                              placeholder="Add room manager by User ID, Referral ID (CB-...), or username"
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              style={{ padding: '0.36rem 0.7rem', fontSize: '0.76rem' }}
+                              onClick={() => {
+                                if (!roomManagerInput.trim()) return;
+                                requestConfirm({
+                                  message: `Allow "${roomManagerInput.trim()}" to manage "${activeRoom.name}" and its posts?`,
+                                  onConfirm: () => {
+                                    if (addEntityManager('room', activeRoom.id, roomManagerInput)) {
+                                      setRoomManagerInput('');
+                                    }
+                                  },
+                                });
+                              }}
+                            >
+                              <Users size={13} /> Add Manager
+                            </button>
+                          </div>
+                          {Array.isArray(activeRoom.managers) && activeRoom.managers.length > 0 && (
+                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                              <span className="text-text-muted" style={{ fontSize: '0.72rem' }}>Room Managers:</span>
+                              {activeRoom.managers.map((mgr) => (
+                                <span key={mgr} className="badge badge-neutral" style={{ fontSize: '0.7rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                                  {mgr}
+                                  <button
+                                    type="button"
+                                    aria-label={`Remove room manager ${mgr}`}
+                                    style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                                    onClick={() =>
+                                      requestConfirm({
+                                        tone: 'danger',
+                                        message: `Remove manager "${mgr}" from "${activeRoom.name}"?`,
+                                        onConfirm: () => removeEntityManager('room', activeRoom.id, mgr),
+                                      })
+                                    }
+                                  >
+                                    <X size={11} />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -377,22 +444,102 @@ const GameRooms = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
               {activeRoom.posts.map((post) => {
                 const hiddenReacts = post.hiddenReactions || [];
+                const canManagePost = isOrganizerOrAdmin || canManageEntity(post);
                 const visibleComments = (post.comments || []).filter(
                   (c) => isOrganizerOrAdmin || !c.isHidden
                 );
 
                 return (
                   <motion.div key={post.id} layout className="glass-panel" style={{ padding: '1.45rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <strong className="text-cyan">{post.author}</strong>
-                      <span className="text-text-muted" style={{ fontSize: '0.78rem' }}>{post.time}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <span className="text-text-muted" style={{ fontSize: '0.78rem' }}>{post.time}</span>
+                        {canManagePost && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              style={{ padding: '0.25rem 0.55rem', fontSize: '0.72rem' }}
+                              onClick={() => {
+                                setEditingPostId(post.id);
+                                setEditPostTitle(post.title || '');
+                                setEditPostDetails(post.details || '');
+                                setEditPostPosterUrl(post.posterUrl || '');
+                              }}
+                            >
+                              <Edit3 size={12} /> Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost"
+                              style={{ padding: '0.25rem 0.55rem', fontSize: '0.72rem', color: 'var(--color-rose)' }}
+                              onClick={() =>
+                                requestConfirm({
+                                  tone: 'danger',
+                                  message: `Delete post "${post.title}"?`,
+                                  onConfirm: () => deleteRoomPost(activeRoom.id, post.id),
+                                })
+                              }
+                            >
+                              <Trash2 size={12} /> Delete
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
 
-                    <h3 style={{ margin: '0 0 0.45rem', fontSize: '1.2rem' }}>{post.title}</h3>
-                    {post.details && (
-                      <p className="text-text-muted" style={{ fontSize: '0.9rem', marginBottom: '0.9rem', lineHeight: 1.5 }}>
-                        {post.details}
-                      </p>
+                    {editingPostId === post.id ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '0.9rem' }}>
+                        <input
+                          className="cb-input"
+                          value={editPostTitle}
+                          onChange={(e) => setEditPostTitle(e.target.value)}
+                          placeholder="Post Title"
+                        />
+                        <textarea
+                          className="cb-textarea"
+                          rows={2}
+                          value={editPostDetails}
+                          onChange={(e) => setEditPostDetails(e.target.value)}
+                          placeholder="Post Details"
+                        />
+                        <input
+                          className="cb-input"
+                          value={editPostPosterUrl}
+                          onChange={(e) => setEditPostPosterUrl(e.target.value)}
+                          placeholder="Poster Image URL"
+                        />
+                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                          <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.7rem', fontSize: '0.76rem' }} onClick={() => setEditingPostId(null)}>
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ padding: '0.32rem 0.7rem', fontSize: '0.76rem' }}
+                            onClick={() => {
+                              updateRoomPost(activeRoom.id, post.id, {
+                                title: editPostTitle,
+                                details: editPostDetails,
+                                posterUrl: editPostPosterUrl,
+                              });
+                              setEditingPostId(null);
+                            }}
+                          >
+                            <Check size={13} /> Save Post
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <h3 style={{ margin: '0 0 0.45rem', fontSize: '1.2rem' }}>{post.title}</h3>
+                        {post.details && (
+                          <p className="text-text-muted" style={{ fontSize: '0.9rem', marginBottom: '0.9rem', lineHeight: 1.5 }}>
+                            {post.details}
+                          </p>
+                        )}
+                      </>
                     )}
 
                     {post.posterUrl && (

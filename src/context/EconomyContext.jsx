@@ -46,6 +46,8 @@ const mapBetRow = (row, comments = []) => ({
   type: row.type,
   status: row.status,
   creator: row.creator,
+  creatorId: row.creator_id || '',
+  managers: Array.isArray(row.managers) ? row.managers : [],
   startsAt: row.starts_at,
   description: row.description,
   minBet: row.min_bet,
@@ -534,6 +536,29 @@ export const EconomyProvider = ({ children }) => {
   const closeConfirm = useCallback(() => {
     setConfirmState(null);
   }, []);
+
+  const isEntityHost = useCallback(
+    (entity) => {
+      if (!isLoggedIn || !entity) return false;
+      if (entity.creatorId && entity.creatorId === playerId) return true;
+      const hostName = entity.creator || entity.organizer || entity.author || entity.createdBy;
+      return Boolean(hostName && profile.name && hostName === profile.name);
+    },
+    [isLoggedIn, playerId, profile.name]
+  );
+
+  const canManageEntity = useCallback(
+    (entity) => {
+      if (!isLoggedIn || !entity) return false;
+      if (isEntityHost(entity)) return true;
+      const mgrs = Array.isArray(entity.managers) ? entity.managers : [];
+      if (mgrs.includes(playerId)) return true;
+      if (profile.referralCode && mgrs.includes(profile.referralCode.toUpperCase())) return true;
+      if (profile.name && mgrs.includes(profile.name)) return true;
+      return false;
+    },
+    [isEntityHost, isLoggedIn, playerId, profile.name, profile.referralCode]
+  );
 
   const syncBalanceToSupabase = useCallback(
     (nextBalance, extra = {}) => {
@@ -1390,6 +1415,8 @@ export const EconomyProvider = ({ children }) => {
         type,
         status: newStatus,
         creator: profile.name,
+        creatorId: playerId,
+        managers: [],
         startsAt: newStartsAt,
         description: newDesc,
         minBet: parsedMin,
@@ -1413,6 +1440,8 @@ export const EconomyProvider = ({ children }) => {
             type,
             status: newStatus,
             creator: profile.name,
+            creator_id: playerId,
+            managers: [],
             starts_at: newStartsAt,
             description: newDesc,
             min_bet: parsedMin,
@@ -1900,6 +1929,10 @@ export const EconomyProvider = ({ children }) => {
     (betId) => {
       const targetBet = bets.find((b) => b.id === betId);
       if (!targetBet || targetBet.status === 'cancelled') return;
+      if (!canManageEntity(targetBet)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can cancel this match.' });
+        return;
+      }
 
       setBets((prev) =>
         prev.map((b) => (b.id === betId ? { ...b, status: 'cancelled', startsAt: 'CANCELLED' } : b))
@@ -1934,9 +1967,14 @@ export const EconomyProvider = ({ children }) => {
     [addCoins, bets, pushToast, sendNotification, userBets]
   );
 
-  // Organizer / Admin: Edit, Postpone, Delete Bet/Match
+  // Organizer / Manager: Edit, Postpone, Delete Bet/Match
   const updateBet = useCallback(
     (betId, updates) => {
+      const target = bets.find((b) => b.id === betId);
+      if (!canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can edit this match.' });
+        return;
+      }
       setBets((prev) => prev.map((b) => (b.id === betId ? { ...b, ...updates } : b)));
       if (supabase) {
         const dbUpdates = {};
@@ -1949,13 +1987,16 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'success', title: 'Match Updated', message: 'Match details saved.' });
     },
-    [pushToast]
+    [bets, canManageEntity, pushToast]
   );
 
   const postponeBet = useCallback(
     (betId, newTime = 'Postponed — New Time TBA') => {
       const target = bets.find((b) => b.id === betId);
-      if (!target) return;
+      if (!target || !canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can postpone this match.' });
+        return;
+      }
       setBets((prev) =>
         prev.map((b) => (b.id === betId ? { ...b, status: 'postponed', startsAt: newTime } : b))
       );
@@ -1969,19 +2010,23 @@ export const EconomyProvider = ({ children }) => {
       });
       pushToast({ type: 'warning', title: 'Match Postponed', message: 'All users have been notified.' });
     },
-    [bets, pushToast, sendNotification]
+    [bets, canManageEntity, pushToast, sendNotification]
   );
 
   const deleteBet = useCallback(
     (betId) => {
       const target = bets.find((b) => b.id === betId);
+      if (!canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can remove this match.' });
+        return;
+      }
       setBets((prev) => prev.filter((b) => b.id !== betId));
       if (supabase) {
         supabase.from('bets').delete().eq('id', betId);
       }
       pushToast({ type: 'info', title: 'Match Deleted', message: `"${target?.title || 'Match'}" removed.` });
     },
-    [bets, pushToast]
+    [bets, canManageEntity, pushToast]
   );
 
   // Admin: Organize & Cancel Events (broadcasts global notifications)
@@ -1999,6 +2044,8 @@ export const EconomyProvider = ({ children }) => {
         prizePool: Number(prizePool) || 1000,
         status: 'upcoming',
         createdBy: profile.name,
+        creatorId: playerId,
+        managers: [],
       };
       setEvents((prev) => [newEvt, ...prev]);
 
@@ -2031,24 +2078,32 @@ export const EconomyProvider = ({ children }) => {
   const cancelEvent = useCallback(
     (eventId) => {
       const target = events.find((e) => e.id === eventId);
-      if (!target) return;
+      if (!target || !canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the event hoster or their managers can cancel this event.' });
+        return;
+      }
       setEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, status: 'cancelled' } : e)));
       if (supabase) {
         supabase.from('events').update({ status: 'cancelled' }).eq('id', eventId);
       }
       sendNotification({
         title: `Event Cancelled: ${target.title}`,
-        message: 'This event has been cancelled by an administrator.',
+        message: 'This event has been cancelled by the hoster.',
         type: 'event',
       });
       pushToast({ type: 'warning', title: 'Event Cancelled', message: 'All users have been notified.' });
     },
-    [events, pushToast, sendNotification]
+    [canManageEntity, events, pushToast, sendNotification]
   );
 
-  // Organizer / Admin: Edit, Postpone, Delete Events + Edit/Delete Notices
+  // Hoster / Manager: Edit, Postpone, Delete Events + Edit/Delete Notices
   const updateEvent = useCallback(
     (eventId, updates) => {
+      const target = events.find((e) => e.id === eventId);
+      if (!canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the event hoster or their managers can edit this event.' });
+        return;
+      }
       setEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, ...updates } : e)));
       if (supabase) {
         const dbUpdates = {};
@@ -2061,13 +2116,16 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'success', title: 'Event Updated', message: 'Event details saved.' });
     },
-    [pushToast]
+    [canManageEntity, events, pushToast]
   );
 
   const postponeEvent = useCallback(
     (eventId, newTime = 'Postponed — New Date TBA') => {
       const target = events.find((e) => e.id === eventId);
-      if (!target) return;
+      if (!target || !canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the event hoster or their managers can postpone this event.' });
+        return;
+      }
       setEvents((prev) =>
         prev.map((e) => (e.id === eventId ? { ...e, status: 'postponed', startsAt: newTime } : e))
       );
@@ -2081,18 +2139,23 @@ export const EconomyProvider = ({ children }) => {
       });
       pushToast({ type: 'warning', title: 'Event Postponed', message: 'All users have been notified.' });
     },
-    [events, pushToast, sendNotification]
+    [canManageEntity, events, pushToast, sendNotification]
   );
 
   const deleteEvent = useCallback(
     (eventId) => {
+      const target = events.find((e) => e.id === eventId);
+      if (!canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the event hoster or their managers can remove this event.' });
+        return;
+      }
       setEvents((prev) => prev.filter((e) => e.id !== eventId));
       if (supabase) {
         supabase.from('events').delete().eq('id', eventId);
       }
       pushToast({ type: 'info', title: 'Event Deleted', message: 'Event removed.' });
     },
-    [pushToast]
+    [canManageEntity, events, pushToast]
   );
 
   const updateNotification = useCallback(
@@ -2214,6 +2277,8 @@ export const EconomyProvider = ({ children }) => {
         name: name.trim(),
         game,
         organizer: profile.name,
+        creatorId: playerId,
+        managers: [],
         status: 'active',
         liveUrl: liveUrl?.trim() || '',
         description: description?.trim() || 'Community game room.',
@@ -2238,6 +2303,11 @@ export const EconomyProvider = ({ children }) => {
 
   const updateGameRoom = useCallback(
     (roomId, updates) => {
+      const target = gameRooms.find((r) => r.id === roomId);
+      if (!canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the room hoster or their managers can edit this room.' });
+        return;
+      }
       setGameRooms((prev) => prev.map((r) => (r.id === roomId ? { ...r, ...updates } : r)));
       if (supabase) {
         const dbUpdates = {};
@@ -2248,48 +2318,170 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'success', title: 'Room Updated', message: 'Game room details saved.' });
     },
-    [pushToast]
+    [canManageEntity, gameRooms, pushToast]
   );
 
   const postponeGameRoom = useCallback(
     (roomId, note = 'Postponed — New Time TBA') => {
       const target = gameRooms.find((r) => r.id === roomId);
+      if (!target || !canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the room hoster or their managers can postpone this room.' });
+        return;
+      }
       setGameRooms((prev) =>
         prev.map((r) => (r.id === roomId ? { ...r, status: 'postponed', description: `${note} • ${r.description}` } : r))
       );
       sendNotification({
-        title: `Game Room Postponed: ${target?.name || 'Room'}`,
+        title: `Game Room Postponed: ${target.name}`,
         message: note,
         type: 'global',
       });
       pushToast({ type: 'warning', title: 'Room Postponed', message: 'Users have been notified.' });
     },
-    [gameRooms, pushToast, sendNotification]
+    [canManageEntity, gameRooms, pushToast, sendNotification]
   );
 
   const cancelGameRoom = useCallback(
     (roomId) => {
       const target = gameRooms.find((r) => r.id === roomId);
+      if (!target || !canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the room hoster or their managers can cancel this room.' });
+        return;
+      }
       setGameRooms((prev) => prev.map((r) => (r.id === roomId ? { ...r, status: 'cancelled' } : r)));
       sendNotification({
-        title: `Game Room Cancelled: ${target?.name || 'Room'}`,
-        message: 'This game room session has been cancelled by the organizer.',
+        title: `Game Room Cancelled: ${target.name}`,
+        message: 'This game room session has been cancelled by the hoster.',
         type: 'global',
       });
       pushToast({ type: 'warning', title: 'Room Cancelled', message: 'Users have been notified.' });
     },
-    [gameRooms, pushToast, sendNotification]
+    [canManageEntity, gameRooms, pushToast, sendNotification]
   );
 
   const deleteGameRoom = useCallback(
     (roomId) => {
+      const target = gameRooms.find((r) => r.id === roomId);
+      if (!canManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the room hoster or their managers can remove this room.' });
+        return;
+      }
       setGameRooms((prev) => prev.filter((r) => r.id !== roomId));
       if (supabase) {
         supabase.from('game_rooms').delete().eq('id', roomId);
       }
       pushToast({ type: 'info', title: 'Game Room Deleted', message: 'Game room removed.' });
     },
-    [pushToast]
+    [canManageEntity, gameRooms, pushToast]
+  );
+
+  // Hoster adds or removes a manager (by User ID, Referral Code CB-XXXXXX, or Username)
+  const addEntityManager = useCallback(
+    (kind, entityId, rawInput) => {
+      const clean = (rawInput || '').trim();
+      if (!clean) return false;
+      const upper = clean.toUpperCase();
+
+      const matched = allProfiles.find(
+        (p) =>
+          p.id === clean ||
+          (p.referral_code && p.referral_code.toUpperCase() === upper) ||
+          `CB-${String(p.id).slice(0, 6).toUpperCase()}` === upper ||
+          (p.name && p.name.toLowerCase() === clean.toLowerCase())
+      );
+
+      const managerToken = matched ? matched.id : clean;
+      const managerLabel = matched ? `${matched.name} (${matched.referral_code || matched.id.slice(0, 8)})` : clean;
+
+      const applyAdd = (list, setList, table) => {
+        const target = list.find((item) => item.id === entityId);
+        if (!target || !isEntityHost(target)) {
+          pushToast({ type: 'error', title: 'Only Hoster Allowed', message: 'Only the original hoster can add managers.' });
+          return false;
+        }
+        const curr = Array.isArray(target.managers) ? target.managers : [];
+        if (curr.includes(managerToken)) {
+          pushToast({ type: 'info', title: 'Already Manager', message: `${managerLabel} is already a manager.` });
+          return false;
+        }
+        const nextMgrs = [...curr, managerToken];
+        setList((prev) => prev.map((item) => (item.id === entityId ? { ...item, managers: nextMgrs } : item)));
+        if (supabase) {
+          supabase.from(table).update({ managers: nextMgrs }).eq('id', entityId);
+        }
+        pushToast({ type: 'success', title: 'Manager Added', message: `${managerLabel} can now edit/manage your posts and controls.` });
+        return true;
+      };
+
+      if (kind === 'bet') return applyAdd(bets, setBets, 'bets');
+      if (kind === 'room') return applyAdd(gameRooms, setGameRooms, 'game_rooms');
+      if (kind === 'event') return applyAdd(events, setEvents, 'events');
+      return false;
+    },
+    [allProfiles, bets, events, gameRooms, isEntityHost, pushToast]
+  );
+
+  const removeEntityManager = useCallback(
+    (kind, entityId, managerToken) => {
+      const applyRem = (list, setList, table) => {
+        const target = list.find((item) => item.id === entityId);
+        if (!target || !isEntityHost(target)) return;
+        const nextMgrs = (target.managers || []).filter((m) => m !== managerToken);
+        setList((prev) => prev.map((item) => (item.id === entityId ? { ...item, managers: nextMgrs } : item)));
+        if (supabase) {
+          supabase.from(table).update({ managers: nextMgrs }).eq('id', entityId);
+        }
+        pushToast({ type: 'info', title: 'Manager Removed', message: 'Manager access revoked.' });
+      };
+      if (kind === 'bet') applyRem(bets, setBets, 'bets');
+      if (kind === 'room') applyRem(gameRooms, setGameRooms, 'game_rooms');
+      if (kind === 'event') applyRem(events, setEvents, 'events');
+    },
+    [bets, events, gameRooms, isEntityHost, pushToast]
+  );
+
+  const updateRoomPost = useCallback(
+    (roomId, postId, updates) => {
+      const room = gameRooms.find((r) => r.id === roomId);
+      const post = room?.posts?.find((p) => p.id === postId);
+      if (!canManageEntity(room) && !canManageEntity(post)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can edit this post.' });
+        return;
+      }
+      setGameRooms((prev) =>
+        prev.map((r) =>
+          r.id === roomId
+            ? { ...r, posts: r.posts.map((p) => (p.id === postId ? { ...p, ...updates } : p)) }
+            : r
+        )
+      );
+      if (supabase) {
+        supabase.from('room_posts').update(updates).eq('id', postId);
+      }
+      pushToast({ type: 'success', title: 'Post Updated', message: 'Room post saved.' });
+    },
+    [canManageEntity, gameRooms, pushToast]
+  );
+
+  const deleteRoomPost = useCallback(
+    (roomId, postId) => {
+      const room = gameRooms.find((r) => r.id === roomId);
+      const post = room?.posts?.find((p) => p.id === postId);
+      if (!canManageEntity(room) && !canManageEntity(post)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can delete this post.' });
+        return;
+      }
+      setGameRooms((prev) =>
+        prev.map((r) =>
+          r.id === roomId ? { ...r, posts: r.posts.filter((p) => p.id !== postId) } : r
+        )
+      );
+      if (supabase) {
+        supabase.from('room_posts').delete().eq('id', postId);
+      }
+      pushToast({ type: 'info', title: 'Post Deleted', message: 'Room post removed.' });
+    },
+    [canManageEntity, gameRooms, pushToast]
   );
 
   const addRoomPost = useCallback(
@@ -2553,6 +2745,12 @@ export const EconomyProvider = ({ children }) => {
         confirmState,
         requestConfirm,
         closeConfirm,
+        isEntityHost,
+        canManageEntity,
+        addEntityManager,
+        removeEntityManager,
+        updateRoomPost,
+        deleteRoomPost,
       }}
     >
       {children}

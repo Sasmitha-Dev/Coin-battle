@@ -15,19 +15,24 @@ const BetSlipModal = ({ bet, onClose }) => {
     postponeBet,
     adminCancelBet,
     deleteBet,
+    isEntityHost,
+    canManageEntity,
+    addEntityManager,
+    removeEntityManager,
     bets,
-    profile,
     requestConfirm,
   } = useEconomy();
   // Always read latest version of this bet from context so comments & pools update live
   const liveBet = bets.find((b) => b.id === bet.id) || bet;
-  const canModerate = profile.role === 'admin' || liveBet.creator === profile.name;
+  const isHost = isEntityHost(liveBet);
+  const canModerate = canManageEntity(liveBet);
   const visibleComments = liveBet.comments.filter((c) => canModerate || !c.isHidden);
 
   const [isEditingBet, setIsEditingBet] = useState(false);
   const [draftTitle, setDraftTitle] = useState(liveBet.title);
   const [draftStartsAt, setDraftStartsAt] = useState(liveBet.startsAt);
   const [draftLiveUrl, setDraftLiveUrl] = useState(liveBet.liveUrl || '');
+  const [managerInput, setManagerInput] = useState('');
 
   const [selectedOptionId, setSelectedOptionId] = useState(liveBet.options[0]?.id || 'opt-a');
   const effectiveMin = Math.max(100, liveBet.minBet || 100);
@@ -174,7 +179,7 @@ const BetSlipModal = ({ bet, onClose }) => {
           {liveBet.description}
         </p>
 
-        {/* Organizer / Admin Match Controls (Edit, Postpone, Cancel, Delete) */}
+        {/* Hoster / Assigned Manager Match Controls (Edit, Postpone, Cancel, Delete) */}
         {canModerate && (
           <div style={{ marginBottom: '1rem', padding: '0.75rem', borderRadius: '8px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--color-border)' }}>
             {isEditingBet ? (
@@ -198,34 +203,94 @@ const BetSlipModal = ({ bet, onClose }) => {
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="text-text-muted" style={{ fontSize: '0.74rem', fontWeight: 700, marginRight: 'auto' }}>HOST CONTROLS:</span>
-                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem' }} onClick={() => setIsEditingBet(true)}>
-                  <Edit3 size={13} /> Edit
-                </button>
-                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ message: `Postpone "${liveBet.title}" and notify users?`, onConfirm: () => postponeBet(liveBet.id, 'Postponed — New Time TBA') })}>
-                  <Clock size={13} /> Postpone
-                </button>
-                <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel "${liveBet.title}" and refund active stakes?`, onConfirm: () => adminCancelBet(liveBet.id) })}>
-                  <Ban size={13} /> Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-rose)' }}
-                  onClick={() =>
-                    requestConfirm({
-                      tone: 'danger',
-                      message: `Permanently delete "${liveBet.title}"?`,
-                      onConfirm: () => {
-                        deleteBet(liveBet.id);
-                        onClose();
-                      },
-                    })
-                  }
-                >
-                  <Trash2 size={13} /> Delete
-                </button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span className="text-text-muted" style={{ fontSize: '0.74rem', fontWeight: 700, marginRight: 'auto' }}>
+                    {isHost ? 'HOST CONTROLS:' : 'MANAGER CONTROLS:'}
+                  </span>
+                  <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem' }} onClick={() => setIsEditingBet(true)}>
+                    <Edit3 size={13} /> Edit
+                  </button>
+                  <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ message: `Postpone "${liveBet.title}" and notify users?`, onConfirm: () => postponeBet(liveBet.id, 'Postponed — New Time TBA') })}>
+                    <Clock size={13} /> Postpone
+                  </button>
+                  <button type="button" className="btn btn-ghost" style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel "${liveBet.title}" and refund active stakes?`, onConfirm: () => adminCancelBet(liveBet.id) })}>
+                    <Ban size={13} /> Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ padding: '0.32rem 0.65rem', fontSize: '0.75rem', color: 'var(--color-rose)' }}
+                    onClick={() =>
+                      requestConfirm({
+                        tone: 'danger',
+                        message: `Permanently delete "${liveBet.title}"?`,
+                        onConfirm: () => {
+                          deleteBet(liveBet.id);
+                          onClose();
+                        },
+                      })
+                    }
+                  >
+                    <Trash2 size={13} /> Delete
+                  </button>
+                </div>
+
+                {isHost && (
+                  <div style={{ paddingTop: '0.55rem', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                    <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <input
+                        className="cb-input"
+                        style={{ flex: 1, minWidth: '180px', padding: '0.38rem 0.65rem', fontSize: '0.78rem' }}
+                        value={managerInput}
+                        onChange={(e) => setManagerInput(e.target.value)}
+                        placeholder="Add manager by User ID, Referral ID (CB-...), or username"
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        style={{ padding: '0.36rem 0.7rem', fontSize: '0.76rem' }}
+                        onClick={() => {
+                          if (!managerInput.trim()) return;
+                          requestConfirm({
+                            message: `Allow "${managerInput.trim()}" to manage and edit "${liveBet.title}"?`,
+                            onConfirm: () => {
+                              if (addEntityManager('bet', liveBet.id, managerInput)) {
+                                setManagerInput('');
+                              }
+                            },
+                          });
+                        }}
+                      >
+                        <Users size={13} /> Add Manager
+                      </button>
+                    </div>
+                    {Array.isArray(liveBet.managers) && liveBet.managers.length > 0 && (
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span className="text-text-muted" style={{ fontSize: '0.72rem' }}>Managers:</span>
+                        {liveBet.managers.map((mgr) => (
+                          <span key={mgr} className="badge badge-neutral" style={{ fontSize: '0.7rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                            {mgr}
+                            <button
+                              type="button"
+                              aria-label={`Remove manager ${mgr}`}
+                              style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                              onClick={() =>
+                                requestConfirm({
+                                  tone: 'danger',
+                                  message: `Remove manager "${mgr}" from "${liveBet.title}"?`,
+                                  onConfirm: () => removeEntityManager('bet', liveBet.id, mgr),
+                                })
+                              }
+                            >
+                              <X size={11} />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
