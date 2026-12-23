@@ -560,6 +560,11 @@ export const EconomyProvider = ({ children }) => {
     [isEntityHost, isLoggedIn, playerId, profile.name, profile.referralCode]
   );
 
+  const canAdminOrManageEntity = useCallback(
+    (entity) => (isLoggedIn && profile.role === 'admin') || canManageEntity(entity),
+    [canManageEntity, isLoggedIn, profile.role]
+  );
+
   const syncBalanceToSupabase = useCallback(
     (nextBalance, extra = {}) => {
       if (!supabase) return;
@@ -1929,8 +1934,8 @@ export const EconomyProvider = ({ children }) => {
     (betId) => {
       const targetBet = bets.find((b) => b.id === betId);
       if (!targetBet || targetBet.status === 'cancelled') return;
-      if (!canManageEntity(targetBet)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can cancel this match.' });
+      if (!canAdminOrManageEntity(targetBet)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the hoster, or their managers can cancel this match.' });
         return;
       }
 
@@ -1964,15 +1969,15 @@ export const EconomyProvider = ({ children }) => {
         message: `"${targetBet.title}" cancelled and all users notified.`,
       });
     },
-    [addCoins, bets, pushToast, sendNotification, userBets]
+    [addCoins, bets, canAdminOrManageEntity, pushToast, sendNotification, userBets]
   );
 
-  // Organizer / Manager: Edit, Postpone, Delete Bet/Match
+  // Organizer / Manager / Admin: Edit, Postpone, Delete Bet/Match
   const updateBet = useCallback(
     (betId, updates) => {
       const target = bets.find((b) => b.id === betId);
-      if (!canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can edit this match.' });
+      if (!canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the hoster, or their managers can edit this match.' });
         return;
       }
       setBets((prev) => prev.map((b) => (b.id === betId ? { ...b, ...updates } : b)));
@@ -1987,14 +1992,14 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'success', title: 'Match Updated', message: 'Match details saved.' });
     },
-    [bets, canManageEntity, pushToast]
+    [bets, canAdminOrManageEntity, pushToast]
   );
 
   const postponeBet = useCallback(
     (betId, newTime = 'Postponed — New Time TBA') => {
       const target = bets.find((b) => b.id === betId);
-      if (!target || !canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can postpone this match.' });
+      if (!target || !canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the hoster, or their managers can postpone this match.' });
         return;
       }
       setBets((prev) =>
@@ -2010,14 +2015,14 @@ export const EconomyProvider = ({ children }) => {
       });
       pushToast({ type: 'warning', title: 'Match Postponed', message: 'All users have been notified.' });
     },
-    [bets, canManageEntity, pushToast, sendNotification]
+    [bets, canAdminOrManageEntity, pushToast, sendNotification]
   );
 
   const deleteBet = useCallback(
     (betId) => {
       const target = bets.find((b) => b.id === betId);
-      if (!canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can remove this match.' });
+      if (!canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the hoster, or their managers can remove this match.' });
         return;
       }
       setBets((prev) => prev.filter((b) => b.id !== betId));
@@ -2026,7 +2031,7 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'info', title: 'Match Deleted', message: `"${target?.title || 'Match'}" removed.` });
     },
-    [bets, canManageEntity, pushToast]
+    [bets, canAdminOrManageEntity, pushToast]
   );
 
   // Admin: Organize & Cancel Events (broadcasts global notifications)
@@ -2078,8 +2083,8 @@ export const EconomyProvider = ({ children }) => {
   const cancelEvent = useCallback(
     (eventId) => {
       const target = events.find((e) => e.id === eventId);
-      if (!target || !canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the event hoster or their managers can cancel this event.' });
+      if (!target || !canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the event hoster, or their managers can cancel this event.' });
         return;
       }
       setEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, status: 'cancelled' } : e)));
@@ -2088,20 +2093,20 @@ export const EconomyProvider = ({ children }) => {
       }
       sendNotification({
         title: `Event Cancelled: ${target.title}`,
-        message: 'This event has been cancelled by the hoster.',
+        message: 'This event has been cancelled.',
         type: 'event',
       });
       pushToast({ type: 'warning', title: 'Event Cancelled', message: 'All users have been notified.' });
     },
-    [canManageEntity, events, pushToast, sendNotification]
+    [canAdminOrManageEntity, events, pushToast, sendNotification]
   );
 
-  // Hoster / Manager: Edit, Postpone, Delete Events + Edit/Delete Notices
+  // Hoster / Manager / Admin: Edit, Postpone, Delete Events + Edit/Delete Notices
   const updateEvent = useCallback(
     (eventId, updates) => {
       const target = events.find((e) => e.id === eventId);
-      if (!canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the event hoster or their managers can edit this event.' });
+      if (!canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the event hoster, or their managers can edit this event.' });
         return;
       }
       setEvents((prev) => prev.map((e) => (e.id === eventId ? { ...e, ...updates } : e)));
@@ -2116,14 +2121,14 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'success', title: 'Event Updated', message: 'Event details saved.' });
     },
-    [canManageEntity, events, pushToast]
+    [canAdminOrManageEntity, events, pushToast]
   );
 
   const postponeEvent = useCallback(
     (eventId, newTime = 'Postponed — New Date TBA') => {
       const target = events.find((e) => e.id === eventId);
-      if (!target || !canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the event hoster or their managers can postpone this event.' });
+      if (!target || !canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the event hoster, or their managers can postpone this event.' });
         return;
       }
       setEvents((prev) =>
@@ -2139,14 +2144,14 @@ export const EconomyProvider = ({ children }) => {
       });
       pushToast({ type: 'warning', title: 'Event Postponed', message: 'All users have been notified.' });
     },
-    [canManageEntity, events, pushToast, sendNotification]
+    [canAdminOrManageEntity, events, pushToast, sendNotification]
   );
 
   const deleteEvent = useCallback(
     (eventId) => {
       const target = events.find((e) => e.id === eventId);
-      if (!canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the event hoster or their managers can remove this event.' });
+      if (!canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the event hoster, or their managers can remove this event.' });
         return;
       }
       setEvents((prev) => prev.filter((e) => e.id !== eventId));
@@ -2155,7 +2160,7 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'info', title: 'Event Deleted', message: 'Event removed.' });
     },
-    [canManageEntity, events, pushToast]
+    [canAdminOrManageEntity, events, pushToast]
   );
 
   const updateNotification = useCallback(
@@ -2304,8 +2309,8 @@ export const EconomyProvider = ({ children }) => {
   const updateGameRoom = useCallback(
     (roomId, updates) => {
       const target = gameRooms.find((r) => r.id === roomId);
-      if (!canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the room hoster or their managers can edit this room.' });
+      if (!canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the room hoster, or their managers can edit this room.' });
         return;
       }
       setGameRooms((prev) => prev.map((r) => (r.id === roomId ? { ...r, ...updates } : r)));
@@ -2318,14 +2323,14 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'success', title: 'Room Updated', message: 'Game room details saved.' });
     },
-    [canManageEntity, gameRooms, pushToast]
+    [canAdminOrManageEntity, gameRooms, pushToast]
   );
 
   const postponeGameRoom = useCallback(
     (roomId, note = 'Postponed — New Time TBA') => {
       const target = gameRooms.find((r) => r.id === roomId);
-      if (!target || !canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the room hoster or their managers can postpone this room.' });
+      if (!target || !canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the room hoster, or their managers can postpone this room.' });
         return;
       }
       setGameRooms((prev) =>
@@ -2338,32 +2343,32 @@ export const EconomyProvider = ({ children }) => {
       });
       pushToast({ type: 'warning', title: 'Room Postponed', message: 'Users have been notified.' });
     },
-    [canManageEntity, gameRooms, pushToast, sendNotification]
+    [canAdminOrManageEntity, gameRooms, pushToast, sendNotification]
   );
 
   const cancelGameRoom = useCallback(
     (roomId) => {
       const target = gameRooms.find((r) => r.id === roomId);
-      if (!target || !canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the room hoster or their managers can cancel this room.' });
+      if (!target || !canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the room hoster, or their managers can cancel this room.' });
         return;
       }
       setGameRooms((prev) => prev.map((r) => (r.id === roomId ? { ...r, status: 'cancelled' } : r)));
       sendNotification({
         title: `Game Room Cancelled: ${target.name}`,
-        message: 'This game room session has been cancelled by the hoster.',
+        message: 'This game room session has been cancelled.',
         type: 'global',
       });
       pushToast({ type: 'warning', title: 'Room Cancelled', message: 'Users have been notified.' });
     },
-    [canManageEntity, gameRooms, pushToast, sendNotification]
+    [canAdminOrManageEntity, gameRooms, pushToast, sendNotification]
   );
 
   const deleteGameRoom = useCallback(
     (roomId) => {
       const target = gameRooms.find((r) => r.id === roomId);
-      if (!canManageEntity(target)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the room hoster or their managers can remove this room.' });
+      if (!canAdminOrManageEntity(target)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the room hoster, or their managers can remove this room.' });
         return;
       }
       setGameRooms((prev) => prev.filter((r) => r.id !== roomId));
@@ -2372,7 +2377,7 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'info', title: 'Game Room Deleted', message: 'Game room removed.' });
     },
-    [canManageEntity, gameRooms, pushToast]
+    [canAdminOrManageEntity, gameRooms, pushToast]
   );
 
   // Hoster adds or removes a manager (by User ID, Referral Code CB-XXXXXX, or Username)
@@ -2444,8 +2449,8 @@ export const EconomyProvider = ({ children }) => {
     (roomId, postId, updates) => {
       const room = gameRooms.find((r) => r.id === roomId);
       const post = room?.posts?.find((p) => p.id === postId);
-      if (!canManageEntity(room) && !canManageEntity(post)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can edit this post.' });
+      if (!canAdminOrManageEntity(room) && !canAdminOrManageEntity(post)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the hoster, or their managers can edit this post.' });
         return;
       }
       setGameRooms((prev) =>
@@ -2456,19 +2461,23 @@ export const EconomyProvider = ({ children }) => {
         )
       );
       if (supabase) {
-        supabase.from('room_posts').update(updates).eq('id', postId);
+        const dbUpdates = {};
+        if (updates.title !== undefined) dbUpdates.title = updates.title;
+        if (updates.details !== undefined) dbUpdates.details = updates.details;
+        if (updates.posterUrl !== undefined) dbUpdates.poster_url = updates.posterUrl;
+        supabase.from('room_posts').update(dbUpdates).eq('id', postId);
       }
       pushToast({ type: 'success', title: 'Post Updated', message: 'Room post saved.' });
     },
-    [canManageEntity, gameRooms, pushToast]
+    [canAdminOrManageEntity, gameRooms, pushToast]
   );
 
   const deleteRoomPost = useCallback(
     (roomId, postId) => {
       const room = gameRooms.find((r) => r.id === roomId);
       const post = room?.posts?.find((p) => p.id === postId);
-      if (!canManageEntity(room) && !canManageEntity(post)) {
-        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only the hoster or their managers can delete this post.' });
+      if (!canAdminOrManageEntity(room) && !canAdminOrManageEntity(post)) {
+        pushToast({ type: 'error', title: 'Not Authorized', message: 'Only admins, the hoster, or their managers can delete this post.' });
         return;
       }
       setGameRooms((prev) =>
@@ -2481,7 +2490,7 @@ export const EconomyProvider = ({ children }) => {
       }
       pushToast({ type: 'info', title: 'Post Deleted', message: 'Room post removed.' });
     },
-    [canManageEntity, gameRooms, pushToast]
+    [canAdminOrManageEntity, gameRooms, pushToast]
   );
 
   const addRoomPost = useCallback(

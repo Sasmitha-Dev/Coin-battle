@@ -26,6 +26,7 @@ import {
   Edit3,
   Clock,
   Check,
+  Tv,
 } from 'lucide-react';
 import { useEconomy } from '../context/useEconomy';
 
@@ -44,7 +45,13 @@ const AdminPortal = () => {
     updateBet,
     postponeBet,
     deleteBet,
-    canManageEntity,
+    gameRooms,
+    updateGameRoom,
+    postponeGameRoom,
+    cancelGameRoom,
+    deleteGameRoom,
+    updateRoomPost,
+    deleteRoomPost,
     allProfiles,
     adminAddUser,
     adminRemoveUser,
@@ -157,6 +164,24 @@ const AdminPortal = () => {
           e.description.toLowerCase().includes(q)
       ),
     [events, q]
+  );
+
+  const filteredRooms = useMemo(
+    () =>
+      gameRooms.filter(
+        (r) =>
+          !q ||
+          r.name.toLowerCase().includes(q) ||
+          r.game.toLowerCase().includes(q) ||
+          (r.organizer || '').toLowerCase().includes(q) ||
+          (r.posts || []).some(
+            (p) =>
+              (p.title || '').toLowerCase().includes(q) ||
+              (p.details || '').toLowerCase().includes(q) ||
+              (p.author || '').toLowerCase().includes(q)
+          )
+      ),
+    [gameRooms, q]
   );
 
   const filteredUsers = useMemo(
@@ -515,6 +540,9 @@ const AdminPortal = () => {
         <button className={`btn ${tab === 'events' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('events')}>
           <Calendar size={16} /> Events ({filteredEvents.length})
         </button>
+        <button className={`btn ${tab === 'rooms' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('rooms')}>
+          <Tv size={16} /> Rooms &amp; Posts ({filteredRooms.length})
+        </button>
         <button className={`btn ${tab === 'games' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('games')}>
           <Gamepad2 size={16} /> Games ({selectableGames.length})
         </button>
@@ -730,15 +758,13 @@ const AdminPortal = () => {
                       <span className="font-mono" style={{ fontWeight: 700, color: b.status === 'settled' ? 'var(--color-emerald)' : 'var(--color-rose)' }}>
                         {b.status.toUpperCase()}
                       </span>
-                      {canManageEntity(b) && (
-                        <button
-                          className="btn btn-ghost"
-                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', color: 'var(--color-rose)' }}
-                          onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete match "${b.title}"?`, onConfirm: () => deleteBet(b.id) })}
-                        >
-                          <Trash2 size={13} /> Delete
-                        </button>
-                      )}
+                      <button
+                        className="btn btn-ghost"
+                        style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', color: 'var(--color-rose)' }}
+                        onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete match "${b.title}"?`, onConfirm: () => deleteBet(b.id) })}
+                      >
+                        <Trash2 size={13} /> Delete
+                      </button>
                     </div>
                   ) : (
                     <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
@@ -748,22 +774,18 @@ const AdminPortal = () => {
                       <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-cyan)' }} onClick={() => requestConfirm({ message: `Settle "${b.title}" with ${b.options[1].label} as Winner?`, onConfirm: () => adminSettleBet(b.id, b.options[1].id) })}>
                         {b.options[1].label} Won
                       </button>
-                      {canManageEntity(b) && (
-                        <>
-                          <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }} onClick={() => setEditingItem({ kind: 'match', id: b.id, title: b.title, sub: b.startsAt, extra: b.liveUrl || '' })}>
-                            <Edit3 size={13} /> Edit
-                          </button>
-                          <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ message: `Postpone "${b.title}" and notify all users?`, onConfirm: () => postponeBet(b.id) })}>
-                            <Clock size={13} /> Postpone
-                          </button>
-                          <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel "${b.title}", refund active bets, and notify all users?`, onConfirm: () => adminCancelBet(b.id) })}>
-                            <Ban size={13} /> Cancel
-                          </button>
-                          <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete match "${b.title}"?`, onConfirm: () => deleteBet(b.id) })}>
-                            <Trash2 size={13} />
-                          </button>
-                        </>
-                      )}
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem' }} onClick={() => setEditingItem({ kind: 'match', id: b.id, title: b.title, sub: b.startsAt, extra: b.liveUrl || '' })}>
+                        <Edit3 size={13} /> Edit
+                      </button>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-gold)' }} onClick={() => requestConfirm({ message: `Postpone "${b.title}" and notify all users?`, onConfirm: () => postponeBet(b.id) })}>
+                        <Clock size={13} /> Postpone
+                      </button>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel "${b.title}", refund active bets, and notify all users?`, onConfirm: () => adminCancelBet(b.id) })}>
+                        <Ban size={13} /> Cancel
+                      </button>
+                      <button className="btn btn-ghost" style={{ padding: '0.42rem 0.75rem', fontSize: '0.78rem', color: 'var(--color-rose)' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete match "${b.title}"?`, onConfirm: () => deleteBet(b.id) })}>
+                        <Trash2 size={13} />
+                      </button>
                     </div>
                   )}
                 </div>
@@ -813,29 +835,150 @@ const AdminPortal = () => {
                   </div>
                   <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>{ev.startsAt} • Prize: {ev.prizePool.toLocaleString()} Cron Coins</div>
                   <p className="text-text-muted" style={{ fontSize: '0.84rem' }}>{ev.description}</p>
-                  {canManageEntity(ev) && (
-                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: 'auto' }}>
-                      <button className="btn btn-ghost" style={{ fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => setEditingItem({ kind: 'event', id: ev.id, title: ev.title, sub: ev.startsAt, extra: ev.description })}>
-                        <Edit3 size={13} /> Edit
-                      </button>
-                      {ev.status !== 'cancelled' && (
-                        <>
-                          <button className="btn btn-ghost" style={{ color: 'var(--color-gold)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ message: `Postpone event "${ev.title}" and notify all users?`, onConfirm: () => postponeEvent(ev.id) })}>
-                            <Clock size={13} /> Postpone
-                          </button>
-                          <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel event "${ev.title}" and notify all users?`, onConfirm: () => cancelEvent(ev.id) })}>
-                            <Ban size={13} /> Cancel
-                          </button>
-                        </>
-                      )}
-                      <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete event "${ev.title}"?`, onConfirm: () => deleteEvent(ev.id) })}>
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  )}
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: 'auto' }}>
+                    <button className="btn btn-ghost" style={{ fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => setEditingItem({ kind: 'event', id: ev.id, title: ev.title, sub: ev.startsAt, extra: ev.description })}>
+                      <Edit3 size={13} /> Edit
+                    </button>
+                    {ev.status !== 'cancelled' && (
+                      <>
+                        <button className="btn btn-ghost" style={{ color: 'var(--color-gold)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ message: `Postpone event "${ev.title}" and notify all users?`, onConfirm: () => postponeEvent(ev.id) })}>
+                          <Clock size={13} /> Postpone
+                        </button>
+                        <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Cancel event "${ev.title}" and notify all users?`, onConfirm: () => cancelEvent(ev.id) })}>
+                          <Ban size={13} /> Cancel
+                        </button>
+                      </>
+                    )}
+                    <button className="btn btn-ghost" style={{ color: 'var(--color-rose)', fontSize: '0.76rem', padding: '0.35rem 0.65rem' }} onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete event "${ev.title}"?`, onConfirm: () => deleteEvent(ev.id) })}>
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3a: Manage Game Rooms & Room Posts */}
+      {tab === 'rooms' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div className="glass-panel" style={{ padding: '1.75rem' }}>
+            <h3 style={{ margin: '0 0 1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Tv size={18} className="text-cyan" /> Manage All Game Rooms &amp; Posts
+            </h3>
+            {filteredRooms.length === 0 ? (
+              <p className="text-text-muted">No game rooms match your search.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                {filteredRooms.map((room) => (
+                  <div
+                    key={room.id}
+                    style={{
+                      padding: '1.2rem',
+                      borderRadius: '10px',
+                      background: 'rgba(255,255,255,0.03)',
+                      border: '1px solid var(--color-border)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.85rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{room.name}</div>
+                        <div className="text-text-muted" style={{ fontSize: '0.82rem' }}>
+                          Host: <strong style={{ color: '#fff' }}>{room.organizer}</strong> • Game: {room.game.toUpperCase()} • Status:{' '}
+                          <strong style={{ color: room.status === 'cancelled' ? 'var(--color-rose)' : room.status === 'postponed' ? 'var(--color-gold)' : 'var(--color-emerald)' }}>
+                            {(room.status || 'active').toUpperCase()}
+                          </strong>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <button
+                          className="btn btn-ghost"
+                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem' }}
+                          onClick={() => setEditingItem({ kind: 'room', id: room.id, title: room.name, sub: room.liveUrl || '', extra: room.description || '' })}
+                        >
+                          <Edit3 size={13} /> Edit Room
+                        </button>
+                        {room.status !== 'cancelled' && (
+                          <>
+                            <button
+                              className="btn btn-ghost"
+                              style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem', color: 'var(--color-gold)' }}
+                              onClick={() => requestConfirm({ message: `Postpone room "${room.name}" and notify all users?`, onConfirm: () => postponeGameRoom(room.id) })}
+                            >
+                              <Clock size={13} /> Postpone
+                            </button>
+                            <button
+                              className="btn btn-ghost"
+                              style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem', color: 'var(--color-rose)' }}
+                              onClick={() => requestConfirm({ tone: 'danger', message: `Cancel room "${room.name}" and notify all users?`, onConfirm: () => cancelGameRoom(room.id) })}
+                            >
+                              <Ban size={13} /> Cancel
+                            </button>
+                          </>
+                        )}
+                        <button
+                          className="btn btn-ghost"
+                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.76rem', color: 'var(--color-rose)' }}
+                          onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete room "${room.name}"?`, onConfirm: () => deleteGameRoom(room.id) })}
+                        >
+                          <Trash2 size={13} /> Delete Room
+                        </button>
+                      </div>
+                    </div>
+
+                    {room.posts && room.posts.length > 0 && (
+                      <div style={{ paddingTop: '0.65rem', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                        <div className="text-text-muted" style={{ fontSize: '0.76rem', fontWeight: 700 }}>
+                          ROOM POSTS ({room.posts.length})
+                        </div>
+                        {room.posts.map((post) => (
+                          <div
+                            key={post.id}
+                            style={{
+                              padding: '0.7rem 0.9rem',
+                              borderRadius: '8px',
+                              background: 'rgba(0,0,0,0.22)',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: '0.75rem',
+                              flexWrap: 'wrap',
+                            }}
+                          >
+                            <div style={{ flex: '1 1 260px' }}>
+                              <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{post.title}</div>
+                              <div className="text-text-muted" style={{ fontSize: '0.78rem' }}>
+                                By {post.author} • {post.time}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.4rem' }}>
+                              <button
+                                className="btn btn-ghost"
+                                style={{ padding: '0.3rem 0.6rem', fontSize: '0.74rem' }}
+                                onClick={() => setEditingItem({ kind: 'post', id: post.id, roomId: room.id, title: post.title || '', sub: post.posterUrl || '', extra: post.details || '' })}
+                              >
+                                <Edit3 size={12} /> Edit Post
+                              </button>
+                              <button
+                                className="btn btn-ghost"
+                                style={{ padding: '0.3rem 0.6rem', fontSize: '0.74rem', color: 'var(--color-rose)' }}
+                                onClick={() => requestConfirm({ tone: 'danger', message: `Permanently delete post "${post.title}"?`, onConfirm: () => deleteRoomPost(room.id, post.id) })}
+                              >
+                                <Trash2 size={12} /> Delete Post
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1120,6 +1263,10 @@ const AdminPortal = () => {
                     updateEvent(editingItem.id, { title: editingItem.title, startsAt: editingItem.sub, description: editingItem.extra });
                   } else if (editingItem.kind === 'notice') {
                     updateNotification(editingItem.id, { title: editingItem.title, message: editingItem.sub });
+                  } else if (editingItem.kind === 'room') {
+                    updateGameRoom(editingItem.id, { name: editingItem.title, liveUrl: editingItem.sub, description: editingItem.extra });
+                  } else if (editingItem.kind === 'post') {
+                    updateRoomPost(editingItem.roomId, editingItem.id, { title: editingItem.title, posterUrl: editingItem.sub, details: editingItem.extra });
                   }
                   setEditingItem(null);
                 }}
@@ -1127,7 +1274,15 @@ const AdminPortal = () => {
               >
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem', fontWeight: 600 }}>
-                    {editingItem.kind === 'match' ? 'Match Title' : editingItem.kind === 'event' ? 'Event Title' : 'Notice Title'}
+                    {editingItem.kind === 'match'
+                      ? 'Match Title'
+                      : editingItem.kind === 'event'
+                      ? 'Event Title'
+                      : editingItem.kind === 'room'
+                      ? 'Room Name'
+                      : editingItem.kind === 'post'
+                      ? 'Post Title'
+                      : 'Notice Title'}
                   </label>
                   <input className="cb-input" value={editingItem.title} onChange={(e) => setEditingItem((p) => ({ ...p, title: e.target.value }))} placeholder="Enter title" required />
                 </div>
@@ -1151,13 +1306,33 @@ const AdminPortal = () => {
                   <>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem', fontWeight: 600 }}>
-                        Schedule / Date &amp; Time
+                        {editingItem.kind === 'room'
+                          ? 'Live Stream Link (optional)'
+                          : editingItem.kind === 'post'
+                          ? 'Poster Image URL (optional)'
+                          : 'Schedule / Date & Time'}
                       </label>
-                      <input className="cb-input" value={editingItem.sub} onChange={(e) => setEditingItem((p) => ({ ...p, sub: e.target.value }))} placeholder="e.g. Saturday 8:00 PM or LIVE NOW" required />
+                      <input
+                        className="cb-input"
+                        value={editingItem.sub}
+                        onChange={(e) => setEditingItem((p) => ({ ...p, sub: e.target.value }))}
+                        placeholder={
+                          editingItem.kind === 'room' || editingItem.kind === 'post'
+                            ? 'https://...'
+                            : 'e.g. Saturday 8:00 PM or LIVE NOW'
+                        }
+                        required={editingItem.kind === 'match' || editingItem.kind === 'event'}
+                      />
                     </div>
                     <div>
                       <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--color-text-muted)', marginBottom: '0.35rem', fontWeight: 600 }}>
-                        {editingItem.kind === 'match' ? 'Live Stream Link (YouTube, Facebook Live, Twitch)' : 'Event Description & Rules'}
+                        {editingItem.kind === 'match'
+                          ? 'Live Stream Link (YouTube, Facebook Live, Twitch)'
+                          : editingItem.kind === 'room'
+                          ? 'Room Description'
+                          : editingItem.kind === 'post'
+                          ? 'Post Details'
+                          : 'Event Description & Rules'}
                       </label>
                       {editingItem.kind === 'match' ? (
                         <input className="cb-input" type="url" value={editingItem.extra} onChange={(e) => setEditingItem((p) => ({ ...p, extra: e.target.value }))} placeholder="https://youtube.com/live/..." />
@@ -1168,7 +1343,7 @@ const AdminPortal = () => {
                           style={{ minHeight: '130px', resize: 'vertical' }}
                           value={editingItem.extra}
                           onChange={(e) => setEditingItem((p) => ({ ...p, extra: e.target.value }))}
-                          placeholder="Write full event description, rules, and prize details..."
+                          placeholder="Write full description and details..."
                         />
                       )}
                     </div>
